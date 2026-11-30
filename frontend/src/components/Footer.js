@@ -15,6 +15,8 @@ function Footer() {
     function closeMore() {
         setShowMore(false);
     }
+
+    
     return (
         <div className="footer-container">
             {showMore && (
