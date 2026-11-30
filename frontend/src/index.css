@@ -1,0 +1,120 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
+}
+
+body {
+    background-color: #F7E8DC;
+    font-family: Arial, sans-serif;
+    color: #4B172D;
+}
+
+.app-container {
+    width: 100%;
+    max-width: 1400px;
+    min-height: 100vh;
+    margin: auto;
+    background-color: #F7E8DC;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+}
+
+.main-content {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex: 1;
+    padding: 20px;
+    box-sizing: border-box;
+    background-color: #F7E8DC;
+}
+
+/* Common Card Design */
+
+.card,
+.box,
+.form-card,
+.history-card {
+    background-color: #FFF4E6;
+    border: 1px solid #EBD9D4;
+    border-radius: 15px;
+}
+
+/* Common Headings */
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+    color: #4B172D;
+}
+
+/* Common Buttons */
+
+button {
+    cursor: pointer;
+}
+
+/* Common Inputs */
+
+input,
+select,
+textarea {
+    max-width: 100%;
+    font-family: Arial, sans-serif;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: #4B172D;
+}
+
+/* Tablet */
+
+@media (min-width: 481px) {
+
+    .main-content {
+        padding: 22px;
+    }
+
+}
+
+/* Desktop */
+
+@media (min-width: 769px) {
+
+    .app-container {
+        max-width: 1400px;
+    }
+
+    .main-content {
+        padding: 25px;
+    }
+
+}
+
+/* Small Mobile */
+
+@media (max-width: 380px) {
+
+    .main-content {
+        padding: 12px;
+    }
+
+}

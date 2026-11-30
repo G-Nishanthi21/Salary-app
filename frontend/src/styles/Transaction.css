@@ -1,0 +1,387 @@
+
+.transaction-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 15px 0 25px;
+    color: #4B172D;
+    overflow-x: hidden;
+    box-sizing: border-box;
+}
+
+.transaction-page * {
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.transaction-page h2 {
+    font-size: 23px;
+    font-weight: bold;
+    color: #4B172D;
+}
+
+.transaction-subtitle {
+    color: #795D69;
+    font-size: 13px;
+    margin-bottom: 22px;
+}
+
+.transaction-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+    width: 100%;
+}
+
+.transaction-summary-card {
+    padding: 18px;
+    border-radius: 14px;
+    background-color: #F0E1D2;
+    border: 1px solid #D5BBA7;
+}
+
+.transaction-summary-card p {
+    font-size: 12px;
+    margin-bottom: 10px;
+    color: #795D69;
+}
+
+.transaction-summary-card h3 {
+    font-size: 20px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.transaction-income {
+    color: #28613B;
+}
+
+.transaction-expense {
+    color: #B53D3D;
+}
+
+.transaction-loan {
+    color: #95602E;
+}
+
+/* Transaction Filters */
+
+.transaction-filters {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    margin-bottom: 22px;
+    padding: 3px 0 8px;
+    max-width: 100%;
+    scrollbar-width: thin;
+}
+
+.transaction-filters button {
+    padding: 9px 16px;
+    border: 1px solid #D5BBA7;
+    background-color: #F0E1D2;
+    color: #704A5C;
+    border-radius: 20px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 12px;
+    transition: 0.2s;
+}
+
+.transaction-filters button:hover {
+    border-color: #4B172D;
+}
+
+.transaction-filters button.selected-filter {
+    background-color: #4B172D;
+    color: #F0E1D2;
+    border-color: #4B172D;
+}
+
+/* Search and Filter Section */
+
+.transaction-search-filter {
+    width: 100%;
+    max-width: 100%;
+    background: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-radius: 16px;
+    padding: 20px;
+    margin: 20px 0;
+}
+
+.transaction-search-filter h3 {
+    margin: 0 0 17px;
+    font-size: 17px;
+    color: #4B172D;
+}
+
+.transaction-search-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #D5BBA7;
+    padding: 0 13px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    background: #E8D5C3;
+    width: 100%;
+}
+
+.transaction-search-box:focus-within {
+    border-color: #4B172D;
+}
+
+.transaction-search-box span {
+    font-size: 23px;
+    color: #4B172D;
+}
+
+.transaction-search-box input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    outline: none;
+    padding: 13px 0;
+    font-size: 14px;
+    background: transparent;
+    color: #4B172D;
+}
+
+.transaction-filter-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px;
+    width: 100%;
+}
+
+.transaction-filter-field {
+    min-width: 0;
+}
+
+.transaction-filter-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #704A5C;
+    margin-bottom: 8px;
+}
+
+.transaction-filter-field input,
+.transaction-filter-field select {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    border: 1px solid #D5BBA7;
+    border-radius: 9px;
+    outline: none;
+    background: #E8D5C3;
+    color: #4B172D;
+    font-size: 13px;
+}
+
+.transaction-filter-field input:focus,
+.transaction-filter-field select:focus {
+    border-color: #4B172D;
+}
+
+.transaction-filter-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.transaction-filter-bottom span {
+    color: #795D69;
+    font-size: 12px;
+}
+
+.transaction-filter-bottom button {
+    border: none;
+    background: #4B172D;
+    color: #F0E1D2;
+    padding: 10px 15px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.transaction-filter-bottom button:hover {
+    background: #783B54;
+}
+
+/* Transaction History */
+
+.transaction-history {
+    width: 100%;
+    max-width: 100%;
+    background: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-radius: 15px;
+    padding: 18px;
+    margin-top: 20px;
+}
+
+.transaction-history h3 {
+    font-size: 17px;
+    margin-bottom: 15px;
+    color: #4B172D;
+}
+
+.transaction-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 0;
+    border-bottom: 1px solid #D5BBA7;
+}
+
+.transaction-item:last-child {
+    border-bottom: none;
+}
+
+.transaction-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.transaction-details h4 {
+    font-size: 14px;
+    margin-bottom: 5px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.transaction-details p,
+.transaction-details span {
+    display: block;
+    color: #795D69;
+    font-size: 11px;
+    margin-bottom: 5px;
+    overflow-wrap: anywhere;
+}
+
+.transaction-amount {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.transaction-amount h4 {
+    font-size: 15px;
+    margin-bottom: 5px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.transaction-amount span {
+    color: #795D69;
+    font-size: 11px;
+}
+
+.no-transactions {
+    text-align: center;
+    color: #795D69;
+    padding: 25px 10px;
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 768px) {
+
+    .transaction-page {
+        padding: 10px 0 25px;
+    }
+
+    .transaction-page h2 {
+        font-size: 21px;
+    }
+
+    .transaction-summary {
+        gap: 10px;
+        margin-bottom: 18px;
+    }
+
+    .transaction-summary-card {
+        padding: 14px;
+    }
+
+    .transaction-summary-card h3 {
+        font-size: 18px;
+    }
+
+    .transaction-search-filter {
+        padding: 15px;
+        margin: 18px 0;
+    }
+
+    .transaction-filter-row {
+        grid-template-columns: 1fr;
+        gap: 13px;
+    }
+
+    .transaction-filter-bottom {
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .transaction-history {
+        padding: 14px;
+    }
+
+    .transaction-item {
+        padding: 14px 0;
+    }
+}
+
+/* Small Mobile */
+
+@media (max-width: 380px) {
+
+    .transaction-page h2 {
+        font-size: 19px;
+    }
+
+    .transaction-summary {
+        gap: 8px;
+    }
+
+    .transaction-summary-card {
+        padding: 11px;
+    }
+
+    .transaction-summary-card p {
+        font-size: 10px;
+    }
+
+    .transaction-summary-card h3 {
+        font-size: 15px;
+    }
+
+    .transaction-filters button {
+        padding: 8px 12px;
+        font-size: 11px;
+    }
+
+    .transaction-search-filter {
+        padding: 12px;
+    }
+
+    .transaction-history {
+        padding: 12px;
+    }
+
+    .transaction-details h4 {
+        font-size: 12px;
+    }
+
+    .transaction-amount h4 {
+        font-size: 12px;
+    }
+}

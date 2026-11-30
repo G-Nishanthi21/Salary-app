@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "379517214790",
+    "project_id": "cresendo-ac971",
+    "storage_bucket": "cresendo-ac971.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:379517214790:android:818cb77b84ebea930b6a47",
+        "android_client_info": {
+          "package_name": "com.cresendo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSll_eLteqt-Nq239b9LDbCRVxv_T0QFA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

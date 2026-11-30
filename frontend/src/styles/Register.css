@@ -1,0 +1,247 @@
+
+.register-container {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #E8D5C3;
+    padding: 30px;
+    box-sizing: border-box;
+}
+
+.register-box {
+    width: 100%;
+    max-width: 450px;
+    background-color: #F0E1D2;
+    padding: 35px;
+    border: 1px solid #D5BBA7;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(75, 23, 45, 0.10);
+}
+
+.register-box h2 {
+    text-align: center;
+    color: #4B172D;
+    margin-bottom: 25px;
+}
+
+.register-box form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.register-box input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #D5BBA7;
+    border-radius: 6px;
+    outline: none;
+    box-sizing: border-box;
+    font-size: 14px;
+    background-color: #E8D5C3;
+    color: #4B172D;
+}
+
+.register-box input:focus {
+    border-color: #4B172D;
+}
+
+.register-box input::placeholder {
+    color: #795D69;
+}
+
+.password-input {
+    position: relative;
+    width: 100%;
+}
+
+.password-input input {
+    padding-right: 45px;
+}
+
+.password-input span {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #795D69;
+    cursor: pointer;
+}
+
+.register-box form button[type="submit"] {
+    padding: 12px;
+    background-color: #4B172D;
+    color: #F0E1D2;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.register-box form button[type="submit"]:hover {
+    background-color: #71304B;
+}
+
+.register-message {
+    text-align: center;
+    margin-top: 15px;
+    color: #B53D3D;
+}
+
+.register-login {
+    text-align: center;
+    margin-top: 15px;
+    color: #795D69;
+}
+
+.register-login a {
+    color: #4B172D;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* OTP Popup */
+
+.otp-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(40, 15, 27, 0.65);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    padding: 15px;
+    box-sizing: border-box;
+}
+
+.otp-popup {
+    width: 100%;
+    max-width: 380px;
+    background-color: #F0E1D2;
+    padding: 30px;
+    border: 1px solid #D5BBA7;
+    border-radius: 12px;
+    text-align: center;
+    position: relative;
+    box-sizing: border-box;
+    box-shadow: 0 5px 25px rgba(75, 23, 45, 0.18);
+}
+
+.otp-popup h2 {
+    color: #4B172D;
+    margin-bottom: 15px;
+}
+
+.otp-popup p {
+    font-size: 14px;
+    color: #795D69;
+    margin-bottom: 8px;
+}
+
+.otp-popup .otp-email {
+    color: #4B172D;
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+.otp-popup input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #D5BBA7;
+    border-radius: 6px;
+    box-sizing: border-box;
+    text-align: center;
+    font-size: 18px;
+    letter-spacing: 5px;
+    background-color: #E8D5C3;
+    color: #4B172D;
+    outline: none;
+}
+
+.otp-popup input:focus {
+    border-color: #4B172D;
+}
+
+.otp-popup button {
+    width: 100%;
+    padding: 12px;
+    background-color: #4B172D;
+    color: #F0E1D2;
+    border: none;
+    border-radius: 6px;
+    margin-top: 12px;
+    cursor: pointer;
+}
+
+.otp-popup button:hover {
+    background-color: #71304B;
+}
+
+.otp-popup button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.otp-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    cursor: pointer;
+    color: #795D69;
+}
+
+.otp-popup .otp-error {
+    color: #B53D3D;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+/* Success and Error Messages */
+
+.register-message.success,
+.otp-message.success {
+    color: #28613B;
+    background-color: #D5E5D5;
+    border: 1px solid #B5CEB5;
+}
+
+.register-message.error,
+.otp-message.error {
+    color: #B53D3D;
+    background-color: #E8C9BE;
+    border: 1px solid #D5A99C;
+}
+
+.register-message,
+.otp-message {
+    margin-top: 15px;
+    padding: 11px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* Mobile */
+
+@media (max-width: 480px) {
+
+    .register-container {
+        padding: 18px;
+    }
+
+    .register-box {
+        padding: 25px 20px;
+    }
+
+    .otp-popup {
+        padding: 25px 20px;
+    }
+}

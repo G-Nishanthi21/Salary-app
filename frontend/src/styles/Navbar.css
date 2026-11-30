@@ -1,0 +1,275 @@
+
+.navbar {
+    width: 100%;
+    max-width: 100%;
+    height: 70px;
+    background-color: #F0E1D2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 25px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 150;
+    box-shadow: 0 2px 8px rgba(75, 23, 45, 0.10);
+    border-bottom: 1px solid #D5BBA7;
+    box-sizing: border-box;
+}
+
+.navbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.logo {
+    width: 42px;
+    height: 42px;
+    background-color: #4B172D;
+    color: #F0E1D2;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 25px;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.navbar-left h3 {
+    font-size: 19px;
+    color: #4B172D;
+    margin: 0;
+    font-weight: 700;
+}
+
+.navbar-left p {
+    font-size: 12px;
+    color: #795D69;
+    margin: 3px 0 0;
+}
+
+.navbar-right-section {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.navbar-welcome {
+    text-align: right;
+}
+
+.navbar-welcome span {
+    display: block;
+    color: #795D69;
+    font-size: 11px;
+}
+
+.navbar-welcome h4 {
+    color: #4B172D;
+    font-size: 13px;
+    margin: 3px 0 0;
+    font-weight: 600;
+}
+
+.navbar-right {
+    width: 40px;
+    height: 40px;
+    background-color: #E4CCB8;
+    color: #4B172D;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.navbar-right:hover {
+    background-color: #D5BBA7;
+}
+
+.navbar-bell-wrapper {
+    position: relative;
+}
+
+.navbar-right {
+    position: relative;
+}
+
+.navbar-bell-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background-color: #4B172D;
+    color: #F0E1D2;
+    font-size: 10px;
+    font-weight: 700;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    border: 2px solid #F0E1D2;
+}
+
+.navbar-notif-dropdown {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    width: 300px;
+    max-width: 85vw;
+    background-color: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(75, 23, 45, 0.16);
+    z-index: 300;
+    overflow: hidden;
+}
+
+.navbar-notif-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid #D5BBA7;
+    background-color: #E4CCB8;
+}
+
+.navbar-notif-header span {
+    font-size: 13px;
+    font-weight: 700;
+    color: #4B172D;
+}
+
+.navbar-notif-header button {
+    background: none;
+    border: none;
+    color: #4B172D;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.navbar-notif-empty {
+    padding: 18px 14px;
+    text-align: center;
+    color: #795D69;
+    font-size: 13px;
+}
+
+.navbar-notif-list {
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.navbar-notif-item {
+    padding: 11px 14px;
+    border-bottom: 1px solid #E4CCB8;
+    cursor: pointer;
+}
+
+.navbar-notif-item:last-child {
+    border-bottom: none;
+}
+
+.navbar-notif-item.unread {
+    background-color: #F4E7DA;
+    border-left: 3px solid #4B172D;
+}
+
+.navbar-notif-item p {
+    margin: 0;
+    font-size: 12.5px;
+    color: #4B172D;
+    line-height: 1.4;
+}
+
+/* Mobile App Design */
+
+@media (max-width: 768px) {
+
+    .navbar {
+        height: 65px;
+        padding: 0 16px;
+    }
+
+    .navbar-left {
+        gap: 10px;
+    }
+
+    .logo {
+        width: 38px;
+        height: 38px;
+        font-size: 22px;
+        border-radius: 10px;
+    }
+
+    .navbar-left h3 {
+        font-size: 17px;
+    }
+
+    .navbar-left p {
+        font-size: 10px;
+        margin-top: 2px;
+    }
+
+    .navbar-right-section {
+        gap: 10px;
+    }
+
+    .navbar-welcome span {
+        font-size: 10px;
+    }
+
+    .navbar-welcome h4 {
+        font-size: 12px;
+    }
+
+    .navbar-right {
+        width: 36px;
+        height: 36px;
+    }
+
+}
+
+/* Small Mobile */
+
+@media (max-width: 380px) {
+
+    .navbar {
+        padding: 0 12px;
+    }
+
+    .navbar-left {
+        gap: 8px;
+    }
+
+    .logo {
+        width: 35px;
+        height: 35px;
+        font-size: 20px;
+    }
+
+    .navbar-left h3 {
+        font-size: 16px;
+    }
+
+    .navbar-left p {
+        font-size: 9px;
+    }
+
+    .navbar-right-section {
+        gap: 7px;
+    }
+
+    .navbar-welcome h4 {
+        font-size: 11px;
+    }
+
+}

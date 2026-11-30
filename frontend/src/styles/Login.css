@@ -1,0 +1,116 @@
+
+.login-container {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #E8D5C3;
+    padding: 30px;
+    box-sizing: border-box;
+}
+
+.login-box {
+    width: 100%;
+    max-width: 420px;
+    background-color: #F0E1D2;
+    padding: 35px;
+    border: 1px solid #D5BBA7;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(75, 23, 45, 0.10);
+    box-sizing: border-box;
+}
+
+.login-box h2 {
+    text-align: center;
+    color: #4B172D;
+    margin-bottom: 10px;
+}
+
+.login-box p {
+    text-align: center;
+    color: #795D69;
+}
+
+.login-box form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.login-box input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #D5BBA7;
+    border-radius: 6px;
+    outline: none;
+    background-color: #E8D5C3;
+    color: #4B172D;
+    box-sizing: border-box;
+}
+
+.login-box input:focus {
+    border-color: #4B172D;
+}
+
+.login-box input::placeholder {
+    color: #795D69;
+}
+
+.login-box button {
+    padding: 12px;
+    background-color: #4B172D;
+    color: #F0E1D2;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.login-box button:hover {
+    background-color: #71304B;
+}
+
+.login-message {
+    margin-top: 15px;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.login-message.error {
+    color: #B53D3D;
+    background-color: #E8C9BE;
+    border: 1px solid #D5A99C;
+}
+
+.login-message.success {
+    color: #28613B;
+    background-color: #D5E5D5;
+    border: 1px solid #B5CEB5;
+}
+
+/* Register link styling */
+.register-link {
+    color: #4B172D; /* dark cherry */
+    font-weight: 700;
+    text-decoration: underline;
+    margin-left: 4px; /* small gap */
+    cursor: pointer;
+}
+.register-link:hover {
+    color: #8B3154; /* hover colour */
+}
+
+
+@media (max-width: 480px) {
+    .login-container {
+        padding: 18px;
+    }
+
+    .login-box {
+        padding: 25px 20px;
+    }
+}

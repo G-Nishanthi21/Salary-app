@@ -1,0 +1,269 @@
+
+.other-income-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 15px 0 25px;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    color: #4B172D;
+}
+
+.other-income-page * {
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.other-income-heading {
+    margin-bottom: 22px;
+}
+
+.other-income-heading h2 {
+    font-size: 24px;
+    color: #4B172D;
+    margin: 0 0 6px;
+}
+
+.other-income-heading p {
+    color: #795D69;
+    font-size: 14px;
+    margin: 0;
+}
+
+/* Other Income Summary */
+
+.other-income-summary {
+    width: 100%;
+    max-width: 100%;
+    background: linear-gradient(135deg, #4B172D, #783B54);
+    padding: 20px;
+    border-radius: 14px;
+    margin-bottom: 22px;
+}
+
+.other-income-summary p {
+    color: #E4CCB8;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.other-income-summary h2 {
+    color: #F0E1D2;
+    font-size: 27px;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Form and Income List */
+
+.other-income-form,
+.other-income-list {
+    width: 100%;
+    max-width: 100%;
+    background: #F0E1D2;
+    padding: 20px;
+    border: 1px solid #D5BBA7;
+    border-radius: 14px;
+    box-shadow: 0 2px 12px rgba(75, 23, 45, 0.06);
+    margin-bottom: 22px;
+}
+
+.other-income-form h3,
+.other-income-list h3 {
+    font-size: 18px;
+    margin: 0 0 18px;
+    color: #4B172D;
+}
+
+.other-income-field {
+    width: 100%;
+    margin-bottom: 15px;
+}
+
+.other-income-field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+    color: #704A5C;
+}
+
+.other-income-field input {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    outline: none;
+    font-size: 14px;
+    background: #E8D5C3;
+    color: #4B172D;
+}
+
+.other-income-field input:focus {
+    border-color: #4B172D;
+}
+
+.other-income-form form button {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    background: #4B172D;
+    color: #F0E1D2;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: 0.2s;
+}
+
+.other-income-form form button:hover {
+    background: #71304B;
+}
+
+.other-income-error {
+    color: #B53D3D;
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.no-other-income {
+    text-align: center;
+    color: #795D69;
+    padding: 20px 0;
+    font-size: 14px;
+}
+
+/* Income History */
+
+.other-income-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 15px 0;
+    border-bottom: 1px solid #D5BBA7;
+}
+
+.other-income-item:last-child {
+    border-bottom: none;
+}
+
+.other-income-item > div:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.other-income-item h4 {
+    font-size: 14px;
+    color: #4B172D;
+    margin: 0 0 6px;
+    overflow-wrap: anywhere;
+}
+
+.other-income-item p {
+    font-size: 12px;
+    color: #795D69;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.other-income-actions {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.other-income-actions h4 {
+    color: #28613B;
+    white-space: nowrap;
+}
+
+.other-income-actions button {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 6px;
+    background: #E8C9BE;
+    color: #8F3030;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+/* Mobile */
+
+@media (max-width: 768px) {
+
+    .other-income-page {
+        padding: 10px 0 20px;
+    }
+
+    .other-income-heading {
+        margin-bottom: 18px;
+    }
+
+    .other-income-heading h2 {
+        font-size: 21px;
+    }
+
+    .other-income-heading p {
+        font-size: 12px;
+    }
+
+    .other-income-summary {
+        padding: 18px;
+        margin-bottom: 18px;
+    }
+
+    .other-income-summary h2 {
+        font-size: 25px;
+    }
+
+    .other-income-form,
+    .other-income-list {
+        padding: 16px;
+        margin-bottom: 18px;
+    }
+}
+
+/* Small Mobile */
+
+@media (max-width: 380px) {
+
+    .other-income-heading h2 {
+        font-size: 19px;
+    }
+
+    .other-income-summary {
+        padding: 15px;
+    }
+
+    .other-income-summary h2 {
+        font-size: 22px;
+    }
+
+    .other-income-form,
+    .other-income-list {
+        padding: 12px;
+    }
+
+    .other-income-item {
+        gap: 7px;
+    }
+
+    .other-income-item h4 {
+        font-size: 12px;
+    }
+
+    .other-income-actions h4 {
+        font-size: 13px;
+    }
+
+    .other-income-actions button {
+        padding: 6px 9px;
+        font-size: 11px;
+    }
+}

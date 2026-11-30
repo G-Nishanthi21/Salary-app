@@ -1,0 +1,456 @@
+
+.loans-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 15px 0 25px;
+    overflow-x: hidden;
+    box-sizing: border-box;
+    color: #4B172D;
+}
+
+.loans-page * {
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+.loans-page h2 {
+    font-size: 23px;
+    font-weight: bold;
+    color: #4B172D;
+    margin-top: 0;
+}
+
+.loans-subtitle {
+    color: #795D69;
+    font-size: 13px;
+    margin-bottom: 22px;
+}
+
+/* Loan Summary */
+
+.loan-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    margin-bottom: 25px;
+}
+
+.loan-summary-card {
+    width: 100%;
+    min-width: 0;
+    padding: 18px;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+    background: #F0E1D2;
+    border: 1px solid #D5BBA7;
+}
+
+.loan-summary-card p {
+    font-size: 12px;
+    margin-bottom: 10px;
+    color: #795D69;
+}
+
+.loan-summary-card h3 {
+    font-size: 20px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+
+.lent-card {
+    background-color: #E4CCB8;
+    color: #4B172D;
+}
+
+.borrowed-card {
+    background-color: #F0E1D2;
+    color: #783B54;
+}
+
+/* Loan Form */
+
+.loan-form-card {
+    width: 100%;
+    max-width: 100%;
+    background-color: #F0E1D2;
+    padding: 18px;
+    border: 1px solid #D5BBA7;
+    border-radius: 14px;
+    margin-bottom: 25px;
+}
+
+.loan-form-card h3,
+.loan-history h3 {
+    font-size: 17px;
+    font-weight: bold;
+    margin: 0 0 18px;
+    color: #4B172D;
+}
+
+.loan-input-group {
+    width: 100%;
+    margin-bottom: 17px;
+}
+
+.loan-input-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #704A5C;
+}
+
+.loan-input-group input,
+.loan-input-group select {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    outline: none;
+    font-size: 14px;
+    background-color: #E8D5C3;
+    color: #4B172D;
+}
+
+.loan-input-group input:focus,
+.loan-input-group select:focus {
+    border-color: #4B172D;
+}
+
+.loan-submit {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    background-color: #4B172D;
+    color: #F0E1D2;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.loan-submit:hover {
+    background-color: #71304B;
+}
+
+.loan-error {
+    color: #B53D3D;
+    font-size: 12px;
+    margin-bottom: 12px;
+}
+
+/* Loan History */
+
+.loan-history {
+    width: 100%;
+    max-width: 100%;
+    background: #F0E1D2;
+    padding: 18px;
+    border: 1px solid #D5BBA7;
+    border-radius: 14px;
+}
+
+.loan-history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 16px 0;
+    border-bottom: 1px solid #D5BBA7;
+}
+
+.loan-history-item:last-child {
+    border-bottom: none;
+}
+
+.loan-history-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.loan-history-details h4 {
+    font-size: 14px;
+    margin: 0 0 6px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.loan-history-details p,
+.loan-history-details span {
+    display: block;
+    color: #795D69;
+    font-size: 11px;
+    margin-bottom: 5px;
+    overflow-wrap: anywhere;
+}
+
+.loan-history-right {
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.loan-history-right h4 {
+    font-size: 15px;
+    margin: 0 0 7px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.loan-history-right button {
+    display: block;
+    margin-top: 10px;
+    border: none;
+    background: none;
+    color: #B53D3D;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.lent-status {
+    color: #28613B;
+    font-size: 11px;
+}
+
+.borrowed-status {
+    color: #95602E;
+    font-size: 11px;
+}
+
+.no-loans {
+    color: #795D69;
+    text-align: center;
+    padding: 20px;
+    font-size: 13px;
+}
+
+/* Repayment History */
+
+.repayment-history {
+    margin-top: 20px;
+    padding: 15px;
+    background: #E4CCB8;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 100%;
+}
+
+.repayment-history h4 {
+    margin: 0 0 12px;
+    color: #4B172D;
+    font-size: 15px;
+}
+
+.repayment-history > p {
+    color: #795D69;
+    font-size: 13px;
+}
+
+.repayment-history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 0;
+    border-bottom: 1px solid #D5BBA7;
+    flex-wrap: wrap;
+}
+
+.repayment-history-item:last-child {
+    border-bottom: none;
+}
+
+.repayment-history-item > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.repayment-history-item strong {
+    color: #28613B;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.repayment-history-item p {
+    margin: 5px 0 0;
+    color: #795D69;
+    font-size: 12px;
+}
+
+/* Repayment Form */
+
+.repayment-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.repayment-section input {
+    width: 100%;
+    max-width: 100%;
+    padding: 10px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    background: #E8D5C3;
+    color: #4B172D;
+    outline: none;
+}
+
+.repayment-section input:focus,
+.payment-edit-form input:focus {
+    border-color: #4B172D;
+}
+
+.repayment-section button {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #4B172D;
+    color: #F0E1D2;
+    cursor: pointer;
+}
+
+.repayment-section button:hover,
+.payment-edit-form button:hover {
+    background: #71304B;
+}
+
+/* Payment Edit */
+
+.payment-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+}
+
+.payment-edit-form input {
+    width: 100%;
+    max-width: 100%;
+    padding: 10px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    background: #E8D5C3;
+    color: #4B172D;
+    outline: none;
+}
+
+.payment-edit-form button,
+.repayment-history-item button {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 7px;
+    background: #4B172D;
+    color: #F0E1D2;
+    cursor: pointer;
+}
+
+/* Mobile */
+
+@media (max-width: 768px) {
+
+    .loans-page {
+        padding: 10px 0 20px;
+    }
+
+    .loans-page h2 {
+        font-size: 21px;
+    }
+
+    .loans-subtitle {
+        font-size: 12px;
+        margin-bottom: 18px;
+    }
+
+    .loan-summary {
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .loan-summary-card {
+        padding: 15px;
+    }
+
+    .loan-summary-card h3 {
+        font-size: 18px;
+    }
+
+    .loan-form-card {
+        padding: 16px;
+        margin-bottom: 18px;
+    }
+
+    .loan-history {
+        padding: 15px;
+    }
+
+    .repayment-history {
+        padding: 12px;
+    }
+}
+
+/* Small Mobile */
+
+@media (max-width: 380px) {
+
+    .loans-page h2 {
+        font-size: 19px;
+    }
+
+    .loan-summary {
+        gap: 8px;
+    }
+
+    .loan-summary-card {
+        padding: 11px;
+    }
+
+    .loan-summary-card p {
+        font-size: 10px;
+    }
+
+    .loan-summary-card h3 {
+        font-size: 15px;
+    }
+
+    .loan-form-card {
+        padding: 13px;
+    }
+
+    .loan-history {
+        padding: 12px;
+    }
+
+    .loan-history-item {
+        gap: 7px;
+    }
+
+    .loan-history-details h4 {
+        font-size: 12px;
+    }
+
+    .loan-history-right h4 {
+        font-size: 13px;
+    }
+
+    .repayment-history-item {
+        gap: 8px;
+    }
+
+    .repayment-history-item strong {
+        font-size: 12px;
+    }
+}
