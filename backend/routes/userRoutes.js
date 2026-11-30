@@ -1,17 +1,15 @@
-
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const auth = require("../middlewaree/auth");
 const crypto = require("crypto");
-const nodemailer = require("nodemailer");
 const RegistrationOTP = require("../models/RegistrationOTP");
 const PasswordResetOTP = require("../models/PasswordResetOTP");
 
 const router = express.Router();
 
-// REGISTER API
+// REGISTER SEND OTP API
 
 router.post("/register/send-otp", async function (req, res) {
 
@@ -49,33 +47,62 @@ router.post("/register/send-otp", async function (req, res) {
 
         await otpData.save();
 
-        const transporter = nodemailer.createTransport({
+        // BREVO HTTPS API
 
-            host: process.env.SMTP_HOST,
-            port: Number(process.env.SMTP_PORT),
-            secure: false,
+        if (!process.env.BREVO_API_KEY || !process.env.FROM_EMAIL) {
+            throw new Error("Brevo environment variables are missing");
+        }
 
-            auth: {
-                user: process.env.SMTP_USER,
-                pass: process.env.SMTP_PASS
+        const response = await fetch(
+            "https://api.brevo.com/v3/smtp/email",
+            {
+                method: "POST",
+
+                headers: {
+                    "accept": "application/json",
+                    "api-key": process.env.BREVO_API_KEY,
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+
+                    sender: {
+                        name: "Cresendo",
+                        email: process.env.FROM_EMAIL
+                    },
+
+                    to: [
+                        {
+                            email: email
+                        }
+                    ],
+
+                    subject: "Cresendo - Email Verification OTP",
+
+                    htmlContent: `
+                        <h2>Cresendo Email Verification</h2>
+                        <p>Your registration OTP is:</p>
+                        <h1>${otp}</h1>
+                        <p>This OTP expires in 5 minutes.</p>
+                    `
+
+                }),
+
+                signal: AbortSignal.timeout(15000)
             }
+        );
 
-        });
+        if (!response.ok) {
 
-        await transporter.sendMail({
+            const errorData = await response.json();
 
-            from: process.env.FROM_EMAIL,
-            to: email,
-            subject: "Cresendo - Email Verification OTP",
+            console.log("Brevo API Error:", errorData);
 
-            html: `
-                <h2>Cresendo Email Verification</h2>
-                <p>Your registration OTP is:</p>
-                <h1>${otp}</h1>
-                <p>This OTP expires in 5 minutes.</p>
-            `
+            throw new Error("Unable to send OTP email");
 
-        });
+        }
+
+        console.log("OTP email accepted by Brevo");
 
         res.status(200).json({
             message: "OTP sent successfully"
@@ -92,6 +119,9 @@ router.post("/register/send-otp", async function (req, res) {
     }
 
 });
+
+
+// REGISTER VERIFY OTP API
 
 router.post("/register/verify-otp", async function (req, res) {
 
@@ -206,6 +236,8 @@ router.post("/register/verify-otp", async function (req, res) {
     }
 
 });
+
+
 // LOGIN API
 
 router.post("/login", async function (req, res) {
@@ -281,6 +313,7 @@ router.post("/login", async function (req, res) {
 
 });
 
+
 // PROFILE API
 
 router.get("/profile", auth, async function (req, res) {
@@ -315,7 +348,8 @@ router.get("/profile", auth, async function (req, res) {
 
 });
 
- // Update User Profile
+
+// UPDATE USER PROFILE
 
 router.put("/profile/update", auth, async function (req, res) {
 
@@ -380,7 +414,7 @@ router.put("/profile/update", auth, async function (req, res) {
 });
 
 
- // Change Password
+// CHANGE PASSWORD
 
 router.put("/change-password", auth, async function (req, res) {
 
@@ -392,7 +426,6 @@ router.put("/change-password", auth, async function (req, res) {
             confirmPassword
         } = req.body;
 
-
         if (!currentPassword || !newPassword || !confirmPassword) {
 
             return res.status(400).json({
@@ -400,7 +433,6 @@ router.put("/change-password", auth, async function (req, res) {
             });
 
         }
-
 
         if (newPassword !== confirmPassword) {
 
@@ -410,7 +442,6 @@ router.put("/change-password", auth, async function (req, res) {
 
         }
 
-
         if (newPassword.length < 6) {
 
             return res.status(400).json({
@@ -418,7 +449,6 @@ router.put("/change-password", auth, async function (req, res) {
             });
 
         }
-
 
         const user = await User.findById(req.userId);
 
@@ -430,12 +460,10 @@ router.put("/change-password", auth, async function (req, res) {
 
         }
 
-
         const isPasswordCorrect = await bcrypt.compare(
             currentPassword,
             user.password
         );
-
 
         if (!isPasswordCorrect) {
 
@@ -445,13 +473,11 @@ router.put("/change-password", auth, async function (req, res) {
 
         }
 
-
         const hashedPassword = await bcrypt.hash(newPassword, 10);
 
         user.password = hashedPassword;
 
         await user.save();
-
 
         res.status(200).json({
 
@@ -473,6 +499,8 @@ router.put("/change-password", auth, async function (req, res) {
 
 });
 
+
+// FORGOT PASSWORD VERIFY OTP
 
 router.post("/forgot-password/verify-otp", async function (req, res) {
 
@@ -541,6 +569,8 @@ router.post("/forgot-password/verify-otp", async function (req, res) {
 
 });
 
+
+// FORGOT PASSWORD RESET
 
 router.post("/forgot-password/reset", async function (req, res) {
 
@@ -646,6 +676,5 @@ router.post("/forgot-password/reset", async function (req, res) {
     }
 
 });
-
 
 module.exports = router;
