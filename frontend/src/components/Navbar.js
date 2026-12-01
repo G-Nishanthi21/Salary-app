@@ -1,159 +1,380 @@
 import React, { useEffect, useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
 import API_URL from "../api";
 import "../styles/Navbar.css";
 
 function Navbar() {
-    const navigate = useNavigate();
+
     const [unreadCount, setUnreadCount] = useState(0);
     const [notifications, setNotifications] = useState([]);
     const [showDropdown, setShowDropdown] = useState(false);
+
     const dropdownRef = useRef(null);
 
     let user = null;
+
     try {
+
         user = JSON.parse(localStorage.getItem("userDetails"));
+
     } catch (e) {
+
         user = null;
+
     }
+
+    // GET UNREAD NOTIFICATION COUNT
 
     async function fetchUnreadCount() {
+
         const token = localStorage.getItem("userToken");
-        if (!token) return;
+
+        if (!token) {
+            return;
+        }
 
         try {
-            const response = await fetch(`${API_URL}/api/notification/unread-count`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+
+            const response = await fetch(
+                API_URL + "/api/notification/unread-count",
+                {
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
+                }
+            );
+
             if (response.ok) {
+
                 const data = await response.json();
+
                 setUnreadCount(data.count || 0);
+
             }
-        } catch (err) {
-            // Silent fail for background badge polling
+
+        } catch (error) {
+
+            console.log("Unable to get notification count");
+
         }
+
     }
 
-    async function fetchRecentNotifications() {
+    // GET ALL NOTIFICATIONS
+
+    async function fetchNotifications() {
+
         const token = localStorage.getItem("userToken");
-        if (!token) return;
+
+        if (!token) {
+            return;
+        }
 
         try {
-            const response = await fetch(`${API_URL}/api/notification/all`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+
+            const response = await fetch(
+                API_URL + "/api/notification/all",
+                {
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
+                }
+            );
+
             if (response.ok) {
+
                 const data = await response.json();
-                setNotifications((data.notifications || []).slice(0, 5));
+
+                setNotifications(data.notifications || []);
+
             }
-        } catch (err) {
-            // Ignore network error in dropdown
+
+        } catch (error) {
+
+            console.log("Unable to load notifications");
+
         }
+
     }
 
-    useEffect(() => {
+    // LOAD NOTIFICATIONS AUTOMATICALLY
+
+    useEffect(function () {
+
         fetchUnreadCount();
 
-        const handleUpdate = () => {
+        fetchNotifications();
+
+        function handleUpdate() {
+
             fetchUnreadCount();
-            if (showDropdown) {
-                fetchRecentNotifications();
-            }
-        };
 
-        window.addEventListener("notificationsUpdated", handleUpdate);
-        const interval = setInterval(fetchUnreadCount, 60000);
+            fetchNotifications();
 
-        return () => {
-            window.removeEventListener("notificationsUpdated", handleUpdate);
-            clearInterval(interval);
-        };
-    }, [showDropdown]);
-
-    useEffect(() => {
-        function handleClickOutside(event) {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-                setShowDropdown(false);
-            }
         }
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+
+        window.addEventListener(
+            "notificationsUpdated",
+            handleUpdate
+        );
+
+        const interval = setInterval(function () {
+
+            fetchUnreadCount();
+
+            fetchNotifications();
+
+        }, 60000);
+
+        return function () {
+
+            window.removeEventListener(
+                "notificationsUpdated",
+                handleUpdate
+            );
+
+            clearInterval(interval);
+
+        };
+
     }, []);
 
-    function handleBellClick() {
-        const nextState = !showDropdown;
-        setShowDropdown(nextState);
-        if (nextState) {
-            fetchRecentNotifications();
-            fetchUnreadCount();
+    // CLOSE DROPDOWN WHEN CLICKING OUTSIDE
+
+    useEffect(function () {
+
+        function handleClickOutside(event) {
+
+            if (
+                dropdownRef.current &&
+                !dropdownRef.current.contains(event.target)
+            ) {
+
+                setShowDropdown(false);
+
+            }
+
         }
+
+        document.addEventListener(
+            "mousedown",
+            handleClickOutside
+        );
+
+        return function () {
+
+            document.removeEventListener(
+                "mousedown",
+                handleClickOutside
+            );
+
+        };
+
+    }, []);
+
+    // OPEN AND CLOSE NOTIFICATIONS
+
+    function handleBellClick() {
+
+        if (showDropdown === true) {
+
+            setShowDropdown(false);
+
+        } else {
+
+            setShowDropdown(true);
+
+            fetchNotifications();
+
+            fetchUnreadCount();
+
+        }
+
+    }
+
+    // DISPLAY NOTIFICATION DATE
+
+    function formatDate(date) {
+
+        if (!date) {
+            return "";
+        }
+
+        return new Date(date).toLocaleDateString("en-IN");
+
     }
 
     return (
+
         <div className="navbar">
+
             <div className="navbar-left">
-                <div className="logo">₹</div>
-                <div>
-                    <h3>Cresendo</h3>
-                    <p>Manage your money</p>
+
+                <div className="logo">
+                    ₹
                 </div>
+
+                <div>
+
+                    <h3>Cresendo</h3>
+
+                    <p>Manage your money</p>
+
+                </div>
+
             </div>
 
             <div className="navbar-right-section">
+
                 <div className="navbar-welcome">
+
                     <span>Welcome,</span>
-                    <h4>{user ? user.fullName : "User"}</h4>
+
+                    <h4>
+                        {user ? user.fullName : "User"}
+                    </h4>
+
                 </div>
 
-                <div className="navbar-bell-wrapper" ref={dropdownRef}>
-                    <div className="navbar-right" onClick={handleBellClick} title="Notifications">
+                <div
+                    className="navbar-bell-wrapper"
+                    ref={dropdownRef}
+                >
+
+                    <button
+                        type="button"
+                        className="navbar-right"
+                        onClick={handleBellClick}
+                        title="Notifications"
+                        aria-label="Notifications"
+                        aria-expanded={showDropdown}
+                    >
+
                         <Bell size={21} />
+
                         {unreadCount > 0 && (
+
                             <span className="navbar-bell-badge">
-                                {unreadCount > 99 ? "99+" : unreadCount}
+
+                                {unreadCount > 99
+                                    ? "99+"
+                                    : unreadCount}
+
                             </span>
+
                         )}
-                    </div>
+
+                    </button>
 
                     {showDropdown && (
+
                         <div className="navbar-notif-dropdown">
+
                             <div className="navbar-notif-header">
+
                                 <span>Notifications</span>
-                                <button
-                                    onClick={() => {
-                                        setShowDropdown(false);
-                                        navigate("/notifications");
-                                    }}
-                                >
-                                    View All
-                                </button>
+
+                                {unreadCount > 0 && (
+
+                                    <span className="navbar-notif-count">
+
+                                        {unreadCount} New
+
+                                    </span>
+
+                                )}
+
                             </div>
 
                             {notifications.length === 0 ? (
-                                <div className="navbar-notif-empty">No notifications</div>
-                            ) : (
-                                <div className="navbar-notif-list">
-                                    {notifications.map((item) => (
-                                        <div
-                                            key={item._id}
-                                            className={`navbar-notif-item ${item.isRead ? "read" : "unread"}`}
-                                            onClick={() => {
-                                                setShowDropdown(false);
-                                                navigate("/notifications");
-                                            }}
-                                        >
-                                            <p>{item.message}</p>
-                                        </div>
-                                    ))}
+
+                                <div className="navbar-notif-empty">
+
+                                    <Bell size={30} />
+
+                                    <p>No notifications</p>
+
                                 </div>
+
+                            ) : (
+
+                                <div className="navbar-notif-list">
+
+                                    {notifications.map(function (item) {
+
+                                        let itemClass = "navbar-notif-item";
+
+                                        if (item.isRead) {
+
+                                            itemClass = itemClass + " read";
+
+                                        } else {
+
+                                            itemClass = itemClass + " unread";
+
+                                        }
+
+                                        return (
+
+                                            <div
+                                                key={item._id}
+                                                className={itemClass}
+                                            >
+
+                                                <div className="navbar-notif-icon">
+
+                                                    <Bell size={18} />
+
+                                                </div>
+
+                                                <div className="navbar-notif-content">
+
+                                                    <h4>
+                                                        {item.title || "Reminder"}
+                                                    </h4>
+
+                                                    <p>
+                                                        {item.message}
+                                                    </p>
+
+                                                    <span className="navbar-notif-date">
+
+                                                        {formatDate(item.createdAt)}
+
+                                                    </span>
+
+                                                </div>
+
+                                                {!item.isRead && (
+
+                                                    <span className="navbar-notif-dot">
+
+                                                    </span>
+
+                                                )}
+
+                                            </div>
+
+                                        );
+
+                                    })}
+
+                                </div>
+
                             )}
+
                         </div>
+
                     )}
+
                 </div>
+
             </div>
+
         </div>
+
     );
+
 }
 
 export default Navbar;
