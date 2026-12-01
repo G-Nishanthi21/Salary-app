@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
@@ -15,9 +14,10 @@ import GroupSaving from "./pages/GroupSavings";
 import Reports from "./pages/Reports";
 import Transaction from "./pages/Transaction";
 import Notifications from "./pages/Notifications";
-// import Settings from "./pages/Settings";
 
 import MainLayout from "./components/MainLayout";
+
+const API_URL = "https://salary-app-ehfd.onrender.com";
 
 function AppContent() {
 
@@ -27,12 +27,99 @@ function AppContent() {
     const [loans, setLoans] = useState([]);
     const [groupSavings, setGroupSavings] = useState([]);
 
-    const [token, setToken] = useState(localStorage.getItem("userToken"));
-    // Update token state when route changes (e.g., after login)
+    const [loanLoading, setLoanLoading] = useState(true);
+    const [loanError, setLoanError] = useState("");
+
+    const [token, setToken] = useState(
+        localStorage.getItem("userToken")
+    );
+
     const location = useLocation();
+
     useEffect(() => {
         setToken(localStorage.getItem("userToken"));
     }, [location]);
+
+    // Fetch loans from MongoDB
+
+    useEffect(() => {
+
+        let active = true;
+
+        setLoans([]);
+        setLoanError("");
+
+        if (!token) {
+            setLoanLoading(false);
+            return;
+        }
+
+        setLoanLoading(true);
+
+        async function fetchLoans() {
+
+            try {
+
+                const response = await fetch(
+                    `${API_URL}/api/loan/all`,
+                    {
+                        method: "GET",
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Failed to fetch loans"
+                    );
+                }
+
+                const formattedLoans = data.loans.map(function (loan) {
+
+                    return {
+                        ...loan,
+                        id: loan._id,
+                        person: loan.personName,
+                        type: loan.loanType,
+                        paidAmount: Number(loan.paidAmount || 0),
+                        paymentHistory: loan.paymentHistory || []
+                    };
+
+                });
+
+                if (active) {
+                    setLoans(formattedLoans);
+                }
+
+            } catch (error) {
+
+                if (active) {
+                    setLoanError(error.message);
+                }
+
+                console.log("Loan fetch error:", error.message);
+
+            } finally {
+
+                if (active) {
+                    setLoanLoading(false);
+                }
+
+            }
+
+        }
+
+        fetchLoans();
+
+        return function () {
+            active = false;
+        };
+
+    }, [token]);
 
     return (
 
@@ -90,7 +177,6 @@ function AppContent() {
                         />
                     }
                 />
-                
 
                 <Route
                     path="/loans"
@@ -98,6 +184,8 @@ function AppContent() {
                         <Loan
                             loans={loans}
                             setLoans={setLoans}
+                            loading={loanLoading}
+                            fetchError={loanError}
                         />
                     }
                 />

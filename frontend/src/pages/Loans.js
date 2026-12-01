@@ -1,6 +1,7 @@
-
 import React, { useState } from "react";
 import "../styles/Loans.css";
+
+const API_URL = "https://salary-app-ehfd.onrender.com/api/loan";
 
 function Loans(props) {
 
@@ -19,6 +20,7 @@ function Loans(props) {
     const [editDate, setEditDate] = useState("");
 
     const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
     const loans = props.loans || [];
 
@@ -31,11 +33,86 @@ function Loans(props) {
     }
 
     function getPaymentHistory(loan) {
+
         if (loan.paymentHistory) {
             return loan.paymentHistory;
         }
 
         return [];
+    }
+
+    function formatLoan(loan) {
+
+        return {
+            ...loan,
+            id: loan._id,
+            person: loan.personName,
+            type: loan.loanType,
+            paidAmount: Number(loan.paidAmount || 0),
+            paymentHistory: loan.paymentHistory || []
+        };
+
+    }
+
+    function updateLoanState(updatedLoan) {
+
+        const formattedLoan = formatLoan(updatedLoan);
+
+        props.setLoans(function (previousLoans) {
+
+            return previousLoans.map(function (loan) {
+
+                if (getLoanId(loan) === getLoanId(formattedLoan)) {
+                    return formattedLoan;
+                }
+
+                return loan;
+
+            });
+
+        });
+
+    }
+
+    async function apiRequest(endpoint, method, body) {
+
+        const token = localStorage.getItem("userToken");
+
+        if (!token) {
+            throw new Error("Please login again");
+        }
+
+        const options = {
+            method: method,
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            }
+        };
+
+        if (body !== undefined) {
+            options.body = JSON.stringify(body);
+        }
+
+        const response = await fetch(
+            `${API_URL}${endpoint}`,
+            options
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Something went wrong"
+            );
+        }
+
+        if (localStorage.getItem("userToken") !== token) {
+            throw new Error("Login session changed");
+        }
+
+        return data;
+
     }
 
     function isValidDate(value) {
@@ -67,16 +144,22 @@ function Loans(props) {
         return false;
     }
 
-    function addLoan(e) {
+    // ADD LOAN
+
+    async function addLoan(e) {
 
         e.preventDefault();
 
-        if (personName === "" || amount === "" || loanDate === "") {
+        if (loading || props.loading) {
+            return;
+        }
+
+        if (personName.trim() === "" || amount === "" || loanDate === "") {
             setError("Please fill all required fields");
             return;
         }
 
-        if (Number(amount) <= 0) {
+        if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
             setError("Enter a valid amount");
             return;
         }
@@ -96,34 +179,72 @@ function Loans(props) {
             return;
         }
 
-        const newLoan = {
-            id: Date.now(),
-            type: loanType,
-            person: personName,
-            amount: Number(amount),
-            date: loanDate,
-            dueDate: dueDate,
-            description: description,
-            paidAmount: 0,
-            paymentHistory: []
-        };
+        try {
 
-        props.setLoans([
-            ...loans,
-            newLoan
-        ]);
+            setLoading(true);
+            setError("");
 
-        setPersonName("");
-        setAmount("");
-        setLoanDate("");
-        setDueDate("");
-        setDescription("");
-        setError("");
+            const newLoan = {
+                personName: personName.trim(),
+                loanType: loanType,
+                amount: Number(amount),
+                date: loanDate,
+                description: description
+            };
+
+            if (dueDate !== "") {
+                newLoan.dueDate = dueDate;
+            }
+
+            const data = await apiRequest(
+                "/add",
+                "POST",
+                newLoan
+            );
+
+            const savedLoan = formatLoan(data.loan);
+
+            props.setLoans(function (previousLoans) {
+
+                return [
+                    ...previousLoans,
+                    savedLoan
+                ];
+
+            });
+
+            setPersonName("");
+            setAmount("");
+            setLoanDate("");
+            setDueDate("");
+            setDescription("");
+            setError("");
+
+        } catch (error) {
+
+            setError(error.message);
+
+        } finally {
+
+            setLoading(false);
+
+        }
+
     }
 
-    function handleRepayment(id) {
+    // ADD REPAYMENT
 
-        if (repaymentAmount === "" || Number(repaymentAmount) <= 0) {
+    async function handleRepayment(id) {
+
+        if (loading) {
+            return;
+        }
+
+        if (
+            repaymentAmount === "" ||
+            !Number.isFinite(Number(repaymentAmount)) ||
+            Number(repaymentAmount) <= 0
+        ) {
             setError("Enter a valid repayment amount");
             return;
         }
@@ -144,13 +265,14 @@ function Loans(props) {
 
             if (getLoanId(loan) === id) {
 
-                const remainingAmount = Number(loan.amount) - getPaidAmount(loan);
+                const remainingAmount =
+                    Number(loan.amount) - getPaidAmount(loan);
 
                 if (Number(repaymentAmount) > remainingAmount) {
                     validAmount = false;
                 }
 
-                if (repaymentDate < loan.date) {
+                if (repaymentDate < loan.date.substring(0, 10)) {
                     validAmount = false;
                 }
 
@@ -163,57 +285,63 @@ function Loans(props) {
             return;
         }
 
-        const updatedLoans = [];
+        try {
 
-        loans.forEach(function (loan) {
+            setLoading(true);
+            setError("");
 
-            if (getLoanId(loan) === id) {
-
-                const oldHistory = getPaymentHistory(loan);
-
-                const newPayment = {
-                    id: Date.now(),
+            const data = await apiRequest(
+                `/payment/${id}`,
+                "POST",
+                {
                     amount: Number(repaymentAmount),
                     date: repaymentDate
-                };
+                }
+            );
 
-                const updatedLoan = {
-                    ...loan,
-                    paidAmount: getPaidAmount(loan) + Number(repaymentAmount),
-                    paymentHistory: [
-                        ...oldHistory,
-                        newPayment
-                    ]
-                };
+            updateLoanState(data.loan);
 
-                updatedLoans.push(updatedLoan);
+            setRepaymentAmount("");
+            setRepaymentDate("");
+            setError("");
 
-            } else {
+        } catch (error) {
 
-                updatedLoans.push(loan);
+            setError(error.message);
 
-            }
+        } finally {
 
-        });
+            setLoading(false);
 
-        props.setLoans(updatedLoans);
+        }
 
-        setRepaymentAmount("");
-        setRepaymentDate("");
-        setError("");
     }
+
+    // EDIT REPAYMENT
 
     function editPayment(payment) {
 
         setEditPaymentId(payment._id || payment.id);
         setEditAmount(payment.amount);
         setEditDate(payment.date.substring(0, 10));
+        setError("");
 
     }
 
-    function savePaymentEdit(loanId) {
+    // SAVE EDITED REPAYMENT
 
-        if (editAmount === "" || Number(editAmount) <= 0 || editDate === "") {
+    async function savePaymentEdit(loanId) {
+
+        if (loading) {
+            return;
+        }
+
+        if (
+            editAmount === "" ||
+            !Number.isFinite(Number(editAmount)) ||
+            Number(editAmount) <= 0 ||
+            editDate === ""
+        ) {
             setError("Enter valid amount and date");
             return;
         }
@@ -236,16 +364,22 @@ function Loans(props) {
                 paymentHistory.forEach(function (payment) {
 
                     if ((payment._id || payment.id) !== editPaymentId) {
-                        otherPayments = otherPayments + Number(payment.amount);
+
+                        otherPayments =
+                            otherPayments + Number(payment.amount);
+
                     }
 
                 });
 
-                if (otherPayments + Number(editAmount) > Number(loan.amount)) {
+                if (
+                    otherPayments + Number(editAmount) >
+                    Number(loan.amount)
+                ) {
                     validAmount = false;
                 }
 
-                if (editDate < loan.date) {
+                if (editDate < loan.date.substring(0, 10)) {
                     validAmount = false;
                 }
 
@@ -258,60 +392,40 @@ function Loans(props) {
             return;
         }
 
-        const updatedLoans = [];
+        try {
 
-        loans.forEach(function (loan) {
+            setLoading(true);
+            setError("");
 
-            if (getLoanId(loan) === loanId) {
+            const data = await apiRequest(
+                `/payment/${loanId}/${editPaymentId}`,
+                "PUT",
+                {
+                    amount: Number(editAmount),
+                    date: editDate
+                }
+            );
 
-                let updatedHistory = [];
-                let totalPaid = 0;
+            updateLoanState(data.loan);
 
-                const paymentHistory = getPaymentHistory(loan);
+            setEditPaymentId("");
+            setEditAmount("");
+            setEditDate("");
+            setError("");
 
-                paymentHistory.forEach(function (payment) {
+        } catch (error) {
 
-                    if ((payment._id || payment.id) === editPaymentId) {
+            setError(error.message);
 
-                        const updatedPayment = {
-                            ...payment,
-                            amount: Number(editAmount),
-                            date: editDate
-                        };
+        } finally {
 
-                        updatedHistory.push(updatedPayment);
-                        totalPaid = totalPaid + Number(editAmount);
+            setLoading(false);
 
-                    } else {
+        }
 
-                        updatedHistory.push(payment);
-                        totalPaid = totalPaid + Number(payment.amount);
-
-                    }
-
-                });
-
-                updatedLoans.push({
-                    ...loan,
-                    paymentHistory: updatedHistory,
-                    paidAmount: totalPaid
-                });
-
-            } else {
-
-                updatedLoans.push(loan);
-
-            }
-
-        });
-
-        props.setLoans(updatedLoans);
-
-        setEditPaymentId("");
-        setEditAmount("");
-        setEditDate("");
-        setError("");
     }
+
+    // CANCEL EDIT
 
     function cancelPaymentEdit() {
 
@@ -322,75 +436,110 @@ function Loans(props) {
 
     }
 
-    function deletePayment(loanId, paymentId) {
+    // DELETE REPAYMENT
 
-        const updatedLoans = [];
+    async function deletePayment(loanId, paymentId) {
 
-        loans.forEach(function (loan) {
+        if (loading) {
+            return;
+        }
 
-            if (getLoanId(loan) === loanId) {
+        try {
 
-                let updatedHistory = [];
-                let totalPaid = 0;
+            setLoading(true);
+            setError("");
 
-                const paymentHistory = getPaymentHistory(loan);
+            const data = await apiRequest(
+                `/payment/${loanId}/${paymentId}`,
+                "DELETE"
+            );
 
-                paymentHistory.forEach(function (payment) {
+            updateLoanState(data.loan);
 
-                    if ((payment._id || payment.id) !== paymentId) {
+            if (editPaymentId === paymentId) {
+                cancelPaymentEdit();
+            }
 
-                        updatedHistory.push(payment);
-                        totalPaid = totalPaid + Number(payment.amount);
+            setError("");
 
+        } catch (error) {
+
+            setError(error.message);
+
+        } finally {
+
+            setLoading(false);
+
+        }
+
+    }
+
+    // DELETE LOAN
+
+    async function deleteLoan(id) {
+
+        if (loading) {
+            return;
+        }
+
+        try {
+
+            setLoading(true);
+            setError("");
+
+            await apiRequest(
+                `/delete/${id}`,
+                "DELETE"
+            );
+
+            props.setLoans(function (previousLoans) {
+
+                const updatedLoans = [];
+
+                previousLoans.forEach(function (loan) {
+
+                    if (getLoanId(loan) !== id) {
+                        updatedLoans.push(loan);
                     }
 
                 });
 
-                updatedLoans.push({
-                    ...loan,
-                    paymentHistory: updatedHistory,
-                    paidAmount: totalPaid
-                });
+                return updatedLoans;
 
-            } else {
+            });
 
-                updatedLoans.push(loan);
+            setError("");
 
-            }
+        } catch (error) {
 
-        });
+            setError(error.message);
 
-        props.setLoans(updatedLoans);
-        setError("");
+        } finally {
+
+            setLoading(false);
+
+        }
+
     }
 
-    function deleteLoan(id) {
-
-        const updatedLoans = [];
-
-        loans.forEach(function (loan) {
-
-            if (getLoanId(loan) !== id) {
-                updatedLoans.push(loan);
-            }
-
-        });
-
-        props.setLoans(updatedLoans);
-        setError("");
-    }
+    // CALCULATE TOTAL LOANS
 
     let totalLent = 0;
     let totalBorrowed = 0;
 
     loans.forEach(function (loan) {
 
-        const remainingAmount = Number(loan.amount) - getPaidAmount(loan);
+        const remainingAmount =
+            Number(loan.amount) - getPaidAmount(loan);
 
         if (loan.type === "Lent") {
+
             totalLent = totalLent + remainingAmount;
+
         } else {
+
             totalBorrowed = totalBorrowed + remainingAmount;
+
         }
 
     });
@@ -408,13 +557,23 @@ function Loans(props) {
             <div className="loan-summary">
 
                 <div className="loan-summary-card lent-card">
+
                     <p>Money Lent</p>
-                    <h3>₹{totalLent.toLocaleString("en-IN")}</h3>
+
+                    <h3>
+                        ₹{totalLent.toLocaleString("en-IN")}
+                    </h3>
+
                 </div>
 
                 <div className="loan-summary-card borrowed-card">
+
                     <p>Money Borrowed</p>
-                    <h3>₹{totalBorrowed.toLocaleString("en-IN")}</h3>
+
+                    <h3>
+                        ₹{totalBorrowed.toLocaleString("en-IN")}
+                    </h3>
+
                 </div>
 
             </div>
@@ -433,8 +592,15 @@ function Loans(props) {
                             value={loanType}
                             onChange={(e) => setLoanType(e.target.value)}
                         >
-                            <option value="Lent">Money Lent</option>
-                            <option value="Borrowed">Money Borrowed</option>
+
+                            <option value="Lent">
+                                Money Lent
+                            </option>
+
+                            <option value="Borrowed">
+                                Money Borrowed
+                            </option>
+
                         </select>
 
                     </div>
@@ -485,7 +651,9 @@ function Loans(props) {
 
                     <div className="loan-input-group">
 
-                        <label>Expected Return / Repayment Date</label>
+                        <label>
+                            Expected Return / Repayment Date
+                        </label>
 
                         <input
                             type="date"
@@ -514,11 +682,21 @@ function Loans(props) {
                     </div>
 
                     {error !== "" && (
-                        <p className="loan-error">{error}</p>
+
+                        <p className="loan-error">
+                            {error}
+                        </p>
+
                     )}
 
-                    <button type="submit" className="loan-submit">
-                        Add Loan
+                    <button
+                        type="submit"
+                        className="loan-submit"
+                        disabled={loading || props.loading}
+                    >
+
+                        {loading ? "Please wait..." : "Add Loan"}
+
                     </button>
 
                 </form>
@@ -529,223 +707,270 @@ function Loans(props) {
 
                 <h3>Loan History</h3>
 
-                {loans.length === 0 ? (
+                {props.fetchError && (
+
+                    <p className="loan-error">
+                        {props.fetchError}
+                    </p>
+
+                )}
+
+                {props.loading && (
+
+                    <p className="no-loans">
+                        Loading loan records...
+                    </p>
+
+                )}
+
+                {!props.loading && !props.fetchError && loans.length === 0 && (
 
                     <p className="no-loans">
                         No loan records found
                     </p>
 
-                ) : (
+                )}
 
-                    loans.map(function (loan) {
+                {!props.loading && loans.map(function (loan) {
 
-                        const loanId = getLoanId(loan);
-                        const remainingAmount = Number(loan.amount) - getPaidAmount(loan);
-                        const paymentHistory = getPaymentHistory(loan);
+                    const loanId = getLoanId(loan);
 
-                        return (
+                    const remainingAmount =
+                        Number(loan.amount) - getPaidAmount(loan);
 
-                            <div className="loan-history-item" key={loanId}>
+                    const paymentHistory = getPaymentHistory(loan);
 
-                                <div className="loan-history-details">
+                    return (
 
-                                    <h4>{loan.person}</h4>
+                        <div
+                            className="loan-history-item"
+                            key={loanId}
+                        >
 
-                                    <p>
-                                        {loan.type === "Lent"
-                                            ? "Money Lent"
-                                            : "Money Borrowed"}
-                                    </p>
+                            <div className="loan-history-details">
 
-                                    <p>Loan Date: {loan.date.substring(0, 10)}</p>
+                                <h4>{loan.person}</h4>
 
-                                    <p>
-                                        Due Date: {loan.dueDate
-                                            ? loan.dueDate.substring(0, 10)
-                                            : "Not specified"}
-                                    </p>
+                                <p>
+                                    {loan.type === "Lent"
+                                        ? "Money Lent"
+                                        : "Money Borrowed"}
+                                </p>
 
-                                    <p>{loan.description}</p>
+                                <p>
+                                    Loan Date: {loan.date.substring(0, 10)}
+                                </p>
 
-                                    <p>Original Amount: ₹{loan.amount}</p>
+                                <p>
+                                    Due Date: {loan.dueDate
+                                        ? loan.dueDate.substring(0, 10)
+                                        : "Not specified"}
+                                </p>
 
-                                    <p>Paid / Received: ₹{getPaidAmount(loan)}</p>
+                                <p>{loan.description}</p>
 
-                                    <p>Remaining: ₹{remainingAmount}</p>
+                                <p>
+                                    Original Amount: ₹{loan.amount}
+                                </p>
 
-                                    {remainingAmount === 0 ? (
-                                        <span className="lent-status">
-                                            Fully Paid
-                                        </span>
+                                <p>
+                                    Paid / Received: ₹{getPaidAmount(loan)}
+                                </p>
+
+                                <p>
+                                    Remaining: ₹{remainingAmount}
+                                </p>
+
+                                {remainingAmount === 0 ? (
+
+                                    <span className="lent-status">
+                                        Fully Paid
+                                    </span>
+
+                                ) : (
+
+                                    <span className="borrowed-status">
+                                        Pending
+                                    </span>
+
+                                )}
+
+                                <div className="repayment-history">
+
+                                    <h4>Repayment History</h4>
+
+                                    {paymentHistory.length === 0 ? (
+
+                                        <p>No repayment records yet</p>
+
                                     ) : (
-                                        <span className="borrowed-status">
-                                            Pending
-                                        </span>
-                                    )}
 
-                                    <div className="repayment-history">
+                                        paymentHistory.map(function (payment) {
 
-                                        <h4>Repayment History</h4>
+                                            const paymentId =
+                                                payment._id || payment.id;
 
-                                        {paymentHistory.length === 0 ? (
+                                            return (
 
-                                            <p>No repayment records yet</p>
+                                                <div
+                                                    className="repayment-history-item"
+                                                    key={paymentId}
+                                                >
 
-                                        ) : (
+                                                    {editPaymentId === paymentId ? (
 
-                                            paymentHistory.map(function (payment) {
+                                                        <div className="payment-edit-form">
 
-                                                const paymentId = payment._id || payment.id;
+                                                            <input
+                                                                type="number"
+                                                                min="1"
+                                                                value={editAmount}
+                                                                onChange={(e) => setEditAmount(e.target.value)}
+                                                            />
 
-                                                return (
+                                                            <input
+                                                                type="date"
+                                                                min={loan.date.substring(0, 10)}
+                                                                max="9999-12-31"
+                                                                value={editDate}
+                                                                onChange={(e) => {
+                                                                    setEditDate(e.target.value);
+                                                                    setError("");
+                                                                }}
+                                                            />
 
-                                                    <div
-                                                        className="repayment-history-item"
-                                                        key={paymentId}
-                                                    >
+                                                            <button
+                                                                type="button"
+                                                                disabled={loading}
+                                                                onClick={() => savePaymentEdit(loanId)}
+                                                            >
+                                                                Save
+                                                            </button>
 
-                                                        {editPaymentId === paymentId ? (
+                                                            <button
+                                                                type="button"
+                                                                disabled={loading}
+                                                                onClick={cancelPaymentEdit}
+                                                            >
+                                                                Cancel
+                                                            </button>
 
-                                                            <div className="payment-edit-form">
+                                                        </div>
 
-                                                                <input
-                                                                    type="number"
-                                                                    min="1"
-                                                                    value={editAmount}
-                                                                    onChange={(e) => setEditAmount(e.target.value)}
-                                                                />
+                                                    ) : (
 
-                                                                <input
-                                                                    type="date"
-                                                                    min={loan.date.substring(0, 10)}
-                                                                    max="9999-12-31"
-                                                                    value={editDate}
-                                                                    onChange={(e) => {
-                                                                        setEditDate(e.target.value);
-                                                                        setError("");
-                                                                    }}
-                                                                />
+                                                        <>
 
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => savePaymentEdit(loanId)}
-                                                                >
-                                                                    Save
-                                                                </button>
+                                                            <div>
 
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={cancelPaymentEdit}
-                                                                >
-                                                                    Cancel
-                                                                </button>
+                                                                <strong>
+
+                                                                    {loan.type === "Lent"
+                                                                        ? "Amount Received"
+                                                                        : "Amount Repaid"}
+
+                                                                </strong>
+
+                                                                <p>
+                                                                    {payment.date.substring(0, 10)}
+                                                                </p>
 
                                                             </div>
 
-                                                        ) : (
+                                                            <strong>
+                                                                ₹{payment.amount}
+                                                            </strong>
 
-                                                            <>
+                                                            <button
+                                                                type="button"
+                                                                disabled={loading}
+                                                                onClick={() => editPayment(payment)}
+                                                            >
+                                                                Edit
+                                                            </button>
 
-                                                                <div>
-                                                                    <strong>
-                                                                        {loan.type === "Lent"
-                                                                            ? "Amount Received"
-                                                                            : "Amount Repaid"}
-                                                                    </strong>
+                                                            <button
+                                                                type="button"
+                                                                disabled={loading}
+                                                                onClick={() => deletePayment(loanId, paymentId)}
+                                                            >
+                                                                Delete
+                                                            </button>
 
-                                                                    <p>{payment.date.substring(0, 10)}</p>
-                                                                </div>
+                                                        </>
 
-                                                                <strong>
-                                                                    ₹{payment.amount}
-                                                                </strong>
+                                                    )}
 
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => editPayment(payment)}
-                                                                >
-                                                                    Edit
-                                                                </button>
+                                                </div>
 
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => deletePayment(loanId, paymentId)}
-                                                                >
-                                                                    Delete
-                                                                </button>
+                                            );
 
-                                                            </>
-
-                                                        )}
-
-                                                    </div>
-
-                                                );
-
-                                            })
-
-                                        )}
-
-                                    </div>
-
-                                </div>
-
-                                <div className="loan-history-right">
-
-                                    <h4>₹{remainingAmount}</h4>
-
-                                    {remainingAmount > 0 && (
-
-                                        <div className="repayment-section">
-
-                                            <input
-                                                type="number"
-                                                min="1"
-                                                value={repaymentAmount}
-                                                onChange={(e) => setRepaymentAmount(e.target.value)}
-                                                placeholder="Amount"
-                                            />
-
-                                            <input
-                                                type="date"
-                                                min={loan.date.substring(0, 10)}
-                                                max="9999-12-31"
-                                                value={repaymentDate}
-                                                onChange={(e) => {
-                                                    setRepaymentDate(e.target.value);
-                                                    setError("");
-                                                }}
-                                            />
-
-                                            <button
-                                                type="button"
-                                                onClick={() => handleRepayment(loanId)}
-                                            >
-                                                {loan.type === "Lent"
-                                                    ? "Received"
-                                                    : "Repay"}
-                                            </button>
-
-                                        </div>
+                                        })
 
                                     )}
-
-                                    <button
-                                        type="button"
-                                        onClick={() => deleteLoan(loanId)}
-                                    >
-                                        Delete
-                                    </button>
 
                                 </div>
 
                             </div>
 
-                        );
+                            <div className="loan-history-right">
 
-                    })
+                                <h4>₹{remainingAmount}</h4>
 
-                )}
+                                {remainingAmount > 0 && (
+
+                                    <div className="repayment-section">
+
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            value={repaymentAmount}
+                                            onChange={(e) => setRepaymentAmount(e.target.value)}
+                                            placeholder="Amount"
+                                        />
+
+                                        <input
+                                            type="date"
+                                            min={loan.date.substring(0, 10)}
+                                            max="9999-12-31"
+                                            value={repaymentDate}
+                                            onChange={(e) => {
+                                                setRepaymentDate(e.target.value);
+                                                setError("");
+                                            }}
+                                        />
+
+                                        <button
+                                            type="button"
+                                            disabled={loading}
+                                            onClick={() => handleRepayment(loanId)}
+                                        >
+
+                                            {loan.type === "Lent"
+                                                ? "Received"
+                                                : "Repay"}
+
+                                        </button>
+
+                                    </div>
+
+                                )}
+
+                                <button
+                                    type="button"
+                                    disabled={loading}
+                                    onClick={() => deleteLoan(loanId)}
+                                >
+                                    Delete
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    );
+
+                })}
 
             </div>
 
