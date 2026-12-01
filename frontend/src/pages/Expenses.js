@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import "../styles/Expenses.css";
 import API_URL from "../api";
@@ -12,6 +11,8 @@ function Expenses(props) {
     const [error, setError] = useState("");
 
     const [recurringExpenses, setRecurringExpenses] = useState([]);
+
+    const [paymentDates, setPaymentDates] = useState({});
 
     const [recurringAmount, setRecurringAmount] = useState("");
     const [recurringCategory, setRecurringCategory] = useState("Bills");
@@ -69,6 +70,7 @@ function Expenses(props) {
         }
 
         return year + "-" + month + "-" + day;
+
     }
 
     function isValidDate(value) {
@@ -98,6 +100,7 @@ function Expenses(props) {
         }
 
         return false;
+
     }
 
     function getNextDate(date, selectedFrequency) {
@@ -142,7 +145,10 @@ function Expenses(props) {
         }
 
         return year + "-" + month + "-" + day;
+
     }
+
+    // ADD DAILY EXPENSE
 
     function addExpense(e) {
 
@@ -209,6 +215,8 @@ function Expenses(props) {
 
     }
 
+    // DELETE DAILY EXPENSE
+
     function deleteExpense(id) {
 
         fetch(API_URL + "/api/expense/delete/" + id, {
@@ -248,6 +256,8 @@ function Expenses(props) {
         });
 
     }
+
+    // ADD RECURRING EXPENSE
 
     function addRecurringExpense(e) {
 
@@ -322,13 +332,33 @@ function Expenses(props) {
 
     }
 
+    // MARK RECURRING EXPENSE AS PAID
+
     function markAsPaid(recurring) {
+
+        const paidDate = paymentDates[recurring._id];
+
+        if (!paidDate || !isValidDate(paidDate)) {
+
+            setMessage("Please select actual payment date");
+            return;
+
+        }
+
+        if (paidDate > getTodayDate()) {
+
+            setMessage("Payment date cannot be a future date");
+            return;
+
+        }
+
+        setMessage("");
 
         const expenseData = {
             amount: Number(recurring.amount),
             category: recurring.category,
             description: recurring.description + " (Recurring)",
-            date: getTodayDate()
+            date: paidDate
         };
 
         fetch(API_URL + "/api/expense/add", {
@@ -346,10 +376,14 @@ function Expenses(props) {
 
             if (data.expense) {
 
-                props.setExpenses([
-                    ...props.expenses,
-                    data.expense
-                ]);
+                props.setExpenses(function (previousExpenses) {
+
+                    return [
+                        ...previousExpenses,
+                        data.expense
+                    ];
+
+                });
 
                 const nextDate = getNextDate(
                     recurring.nextPaymentDate.substring(0, 10),
@@ -360,7 +394,7 @@ function Expenses(props) {
                     nextPaymentDate: nextDate
                 };
 
-                fetch(
+                return fetch(
                     API_URL + "/api/recurring-expense/update/" + recurring._id,
                     {
                         method: "PUT",
@@ -383,20 +417,49 @@ function Expenses(props) {
                         recurringExpenses.forEach(function (item) {
 
                             if (item._id === recurring._id) {
-                                updatedRecurring.push(updateResponse.recurringExpense);
+
+                                updatedRecurring.push(
+                                    updateResponse.recurringExpense
+                                );
+
                             } else {
+
                                 updatedRecurring.push(item);
+
                             }
 
                         });
 
                         setRecurringExpenses(updatedRecurring);
 
+                        setPaymentDates(function (previousDates) {
+
+                            const updatedDates = {
+                                ...previousDates
+                            };
+
+                            delete updatedDates[recurring._id];
+
+                            return updatedDates;
+
+                        });
+
+                        setMessage("");
+
                     } else {
 
-                        setMessage("Expense added, but payment schedule update failed");
+                        setMessage(
+                            "Expense added, but payment schedule update failed"
+                        );
 
                     }
+
+                })
+                .catch(function () {
+
+                    setMessage(
+                        "Expense added, but payment schedule update failed"
+                    );
 
                 });
 
@@ -412,6 +475,8 @@ function Expenses(props) {
         });
 
     }
+
+    // DELETE RECURRING EXPENSE
 
     function deleteRecurringExpense(id) {
 
@@ -486,7 +551,9 @@ function Expenses(props) {
                 <form onSubmit={addExpense}>
 
                     <div className="expense-input-group">
+
                         <label>Amount</label>
+
                         <input
                             type="number"
                             min="1"
@@ -497,10 +564,13 @@ function Expenses(props) {
                                 setError("");
                             }}
                         />
+
                     </div>
 
                     <div className="expense-input-group">
+
                         <label>Category</label>
+
                         <select
                             value={category}
                             onChange={function (e) {
@@ -513,11 +583,15 @@ function Expenses(props) {
                             <option value="Travel">Travel</option>
                             <option value="Bills">Bills</option>
                             <option value="Other">Other</option>
+
                         </select>
+
                     </div>
 
                     <div className="expense-input-group">
+
                         <label>Description</label>
+
                         <input
                             type="text"
                             placeholder="Enter description"
@@ -526,10 +600,13 @@ function Expenses(props) {
                                 setDescription(e.target.value);
                             }}
                         />
+
                     </div>
 
                     <div className="expense-input-group">
+
                         <label>Expense Date</label>
+
                         <input
                             type="date"
                             min="1000-01-01"
@@ -540,13 +617,17 @@ function Expenses(props) {
                                 setError("");
                             }}
                         />
+
                     </div>
 
                     {error !== "" && (
                         <p className="expense-error">{error}</p>
                     )}
 
-                    <button type="submit" className="expense-submit">
+                    <button
+                        type="submit"
+                        className="expense-submit"
+                    >
                         Add Expense
                     </button>
 
@@ -557,11 +638,17 @@ function Expenses(props) {
             <div className="recurring-section">
 
                 <div className="recurring-heading">
+
                     <div>
+
                         <h3>Regular Expenses</h3>
+
                         <p>Manage your regular payments</p>
+
                     </div>
+
                     <span>↻</span>
+
                 </div>
 
                 <div className="recurring-form-card">
@@ -571,7 +658,9 @@ function Expenses(props) {
                     <form onSubmit={addRecurringExpense}>
 
                         <div className="expense-input-group">
+
                             <label>Payment Name</label>
+
                             <input
                                 type="text"
                                 placeholder="Example: House Rent"
@@ -581,10 +670,13 @@ function Expenses(props) {
                                     setRecurringError("");
                                 }}
                             />
+
                         </div>
 
                         <div className="expense-input-group">
+
                             <label>Amount</label>
+
                             <input
                                 type="number"
                                 min="1"
@@ -594,10 +686,13 @@ function Expenses(props) {
                                     setRecurringAmount(e.target.value);
                                 }}
                             />
+
                         </div>
 
                         <div className="expense-input-group">
+
                             <label>Category</label>
+
                             <select
                                 value={recurringCategory}
                                 onChange={function (e) {
@@ -610,11 +705,15 @@ function Expenses(props) {
                                 <option value="Shopping">Shopping</option>
                                 <option value="Travel">Travel</option>
                                 <option value="Other">Other</option>
+
                             </select>
+
                         </div>
 
                         <div className="expense-input-group">
+
                             <label>Frequency</label>
+
                             <select
                                 value={frequency}
                                 onChange={function (e) {
@@ -623,11 +722,15 @@ function Expenses(props) {
                             >
                                 <option value="Weekly">Weekly</option>
                                 <option value="Monthly">Monthly</option>
+
                             </select>
+
                         </div>
 
                         <div className="expense-input-group">
+
                             <label>First Payment Date</label>
+
                             <input
                                 type="date"
                                 min="1000-01-01"
@@ -638,15 +741,21 @@ function Expenses(props) {
                                     setRecurringError("");
                                 }}
                             />
+
                         </div>
 
                         {recurringError !== "" && (
+
                             <p className="expense-error">
                                 {recurringError}
                             </p>
+
                         )}
 
-                        <button type="submit" className="expense-submit">
+                        <button
+                            type="submit"
+                            className="expense-submit"
+                        >
                             Add Regular Expense
                         </button>
 
@@ -668,18 +777,27 @@ function Expenses(props) {
 
                         recurringExpenses.map(function (recurring) {
 
-                            const nextDate = recurring.nextPaymentDate.substring(0, 10);
+                            const nextDate =
+                                recurring.nextPaymentDate.substring(0, 10);
+
                             const isDue = nextDate <= todayDate;
 
                             return (
 
-                                <div className="recurring-item" key={recurring._id}>
+                                <div
+                                    className="recurring-item"
+                                    key={recurring._id}
+                                >
 
                                     <div className="recurring-item-details">
 
-                                        <h4>{recurring.paymentName}</h4>
+                                        <h4>
+                                            {recurring.paymentName}
+                                        </h4>
 
-                                        <p>{recurring.category} • {recurring.frequency}</p>
+                                        <p>
+                                            {recurring.category} • {recurring.frequency}
+                                        </p>
 
                                         <p>Next Due: {nextDate}</p>
 
@@ -695,7 +813,38 @@ function Expenses(props) {
 
                                     <div className="recurring-item-right">
 
-                                        <h4>₹{Number(recurring.amount).toLocaleString("en-IN")}</h4>
+                                        <h4>
+                                            ₹{Number(recurring.amount).toLocaleString("en-IN")}
+                                        </h4>
+
+                                        <div className="expense-input-group">
+
+                                            <label>Actual Payment Date</label>
+
+                                            <input
+                                                type="date"
+                                                min="1000-01-01"
+                                                max={todayDate}
+                                                value={paymentDates[recurring._id] || ""}
+                                                onChange={function (e) {
+
+                                                    const selectedDate = e.target.value;
+
+                                                    setPaymentDates(function (previousDates) {
+
+                                                        return {
+                                                            ...previousDates,
+                                                            [recurring._id]: selectedDate
+                                                        };
+
+                                                    });
+
+                                                    setMessage("");
+
+                                                }}
+                                            />
+
+                                        </div>
 
                                         <button
                                             type="button"
@@ -731,7 +880,9 @@ function Expenses(props) {
             </div>
 
             {message !== "" && (
+
                 <p className="expense-error">{message}</p>
+
             )}
 
             <div className="expense-history">
@@ -750,7 +901,10 @@ function Expenses(props) {
 
                         return (
 
-                            <div className="expense-history-item" key={expense._id}>
+                            <div
+                                className="expense-history-item"
+                                key={expense._id}
+                            >
 
                                 <div className="expense-history-details">
 
@@ -758,13 +912,17 @@ function Expenses(props) {
 
                                     <p>{expense.description}</p>
 
-                                    <span>{expense.date.substring(0, 10)}</span>
+                                    <span>
+                                        {expense.date.substring(0, 10)}
+                                    </span>
 
                                 </div>
 
                                 <div className="expense-history-right">
 
-                                    <h4>₹{Number(expense.amount).toLocaleString("en-IN")}</h4>
+                                    <h4>
+                                        ₹{Number(expense.amount).toLocaleString("en-IN")}
+                                    </h4>
 
                                     <button
                                         onClick={function () {
