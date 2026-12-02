@@ -20,6 +20,11 @@ const salarySchema = new mongoose.Schema({
 
     description: {
         type: String
+    },
+
+    // Optional salary month "YYYY-MM". When empty, the month of the credit date is used.
+    salaryMonth: {
+        type: String
     }
 
 }, {

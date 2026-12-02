@@ -1,282 +1,268 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import jsPDF from "jspdf";
 import * as XLSX from "xlsx";
 import "../styles/Reports.css";
+import {
+    apiRequest,
+    getCurrentMonth,
+    formatDate,
+    formatMonth,
+    formatMoney
+} from "../utils/helpers";
 
-function Reports(props) {
+function Reports() {
 
-    const [reportType, setReportType] = useState("Monthly");
+    const currentMonth = getCurrentMonth();
 
-    const [selectedDate, setSelectedDate] = useState(
-        new Date().getFullYear() + "-" +
-        String(new Date().getMonth() + 1).padStart(2, "0") + "-" +
-        String(new Date().getDate()).padStart(2, "0")
-    );
+    const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+    const [report, setReport] = useState(null);
+    const [history, setHistory] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-    const salaryHistory = props.salaryHistory || [];
-    const otherIncome = props.otherIncome || [];
-    const expenses = props.expenses || [];
-    const loans = props.loans || [];
+    useEffect(function () {
+        loadHistory();
+    }, []);
 
-    let totalSalary = 0;
-    let totalOtherIncome = 0;
-    let totalExpenses = 0;
-    let totalLent = 0;
-    let totalBorrowed = 0;
+    useEffect(function () {
 
-    let salaryList = [];
-    let otherIncomeList = [];
-    let expenseList = [];
-    let loanList = [];
+        let active = true;
 
-    function checkDate(date) {
+        async function loadReport() {
 
-        if (!date) {
-            return false;
+            try {
+
+                setLoading(true);
+
+                const data = await apiRequest("/api/report/month?month=" + selectedMonth, "GET");
+
+                if (active) {
+                    setReport(data.report);
+                    setError("");
+                }
+
+            } catch (err) {
+
+                if (active) {
+                    setError(err.message || "Unable to load report");
+                }
+
+            } finally {
+
+                if (active) {
+                    setLoading(false);
+                }
+
+            }
+
         }
 
-        let transactionDate = String(date).substring(0, 10);
+        loadReport();
 
-        if (reportType === "Daily") {
-            return transactionDate === selectedDate;
+        return function () {
+            active = false;
+        };
+
+    }, [selectedMonth]);
+
+    async function loadHistory() {
+
+        try {
+
+            const data = await apiRequest("/api/report/history", "GET");
+
+            setHistory(data.reports || []);
+
+        } catch (err) {
+
+            setHistory([]);
+
         }
 
-        if (reportType === "Monthly") {
-            return transactionDate.substring(0, 7) === selectedDate.substring(0, 7);
-        }
-
-        if (reportType === "Yearly") {
-            return transactionDate.substring(0, 4) === selectedDate.substring(0, 4);
-        }
-
-        return false;
     }
 
-    salaryHistory.forEach(function (item) {
+    // Rows used in the PDF, Excel and on screen
+    function getSummaryRows(item) {
 
-        if (checkDate(item.date)) {
+        return [
+            ["Opening Balance", item.openingBalance],
+            ["Total Salary", item.totalSalary],
+            ["Other Income", item.otherIncome],
+            ["Total Income", item.totalIncome],
+            ["Total Expenses", item.totalExpenses],
+            ["Money Lent", item.moneyLent],
+            ["Money Received from Lent", item.lentReceived],
+            ["Money Borrowed", item.moneyBorrowed],
+            ["Borrowed Money Repaid", item.borrowedRepaid],
+            ["Loan Installment Payments", item.loanPayments],
+            ["Group Savings Contributions", item.groupSavingsContributions],
+            ["Net Cash Flow", item.netCashFlow],
+            ["Closing Balance", item.closingBalance]
+        ];
 
-            totalSalary = totalSalary + Number(item.amount);
-            salaryList.push(item);
+    }
 
+    function moneyText(value) {
+
+        const amount = Math.round(Number(value || 0) * 100) / 100;
+
+        if (amount < 0) {
+            return "- Rs. " + Math.abs(amount).toLocaleString("en-IN");
         }
 
-    });
+        return "Rs. " + amount.toLocaleString("en-IN");
+    }
 
-    otherIncome.forEach(function (item) {
-
-        if (checkDate(item.date)) {
-
-            totalOtherIncome = totalOtherIncome + Number(item.amount);
-            otherIncomeList.push(item);
-
-        }
-
-    });
-
-    expenses.forEach(function (item) {
-
-        if (checkDate(item.date)) {
-
-            totalExpenses = totalExpenses + Number(item.amount);
-            expenseList.push(item);
-
-        }
-
-    });
-
-    loans.forEach(function (item) {
-
-        if (checkDate(item.date)) {
-
-            loanList.push(item);
-
-            if (item.type === "Lent") {
-                totalLent = totalLent + Number(item.amount);
-            }
-
-            if (item.type === "Borrowed") {
-                totalBorrowed = totalBorrowed + Number(item.amount);
-            }
-
-        }
-
-    });
-
-    let totalIncome = totalSalary + totalOtherIncome;
-
-    let remainingBalance = totalIncome - totalExpenses;
-
-    let cashBalance = remainingBalance - totalLent + totalBorrowed;
-
-    let transactions = [];
-
-    salaryList.forEach(function (item) {
-
-        transactions.push({
-            type: "Salary",
-            description: "Salary Income",
-            amount: Number(item.amount),
-            date: item.date
-        });
-
-    });
-
-    otherIncomeList.forEach(function (item) {
-
-        transactions.push({
-            type: "Other Income",
-            description: item.description,
-            amount: Number(item.amount),
-            date: item.date
-        });
-
-    });
-
-    expenseList.forEach(function (item) {
-
-        transactions.push({
-            type: "Expense",
-            description: item.description || item.category,
-            amount: Number(item.amount),
-            date: item.date
-        });
-
-    });
-
-    loanList.forEach(function (item) {
-
-        transactions.push({
-            type: item.type,
-            description: item.person,
-            amount: Number(item.amount),
-            date: item.date
-        });
-
-    });
-
-    function getPeriodName() {
-
-        if (reportType === "Daily") {
-            return selectedDate;
-        }
-
-        if (reportType === "Monthly") {
-            return selectedDate.substring(0, 7);
-        }
-
-        return selectedDate.substring(0, 4);
+    function getFileName(extension) {
+        return "Cresendo-Report-" + report.month + "." + extension;
     }
 
     function downloadPDF() {
 
+        if (!report) {
+            return;
+        }
+
         const doc = new jsPDF();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        let y = 20;
 
-        doc.setFontSize(20);
-        doc.text("My Finance Report", 20, 20);
-
-        doc.setFontSize(12);
-        doc.text("Period: " + reportType, 20, 35);
-        doc.text("Date: " + getPeriodName(), 20, 45);
-
-        doc.setFontSize(14);
-        doc.text("Financial Summary", 20, 65);
-
-        doc.setFontSize(11);
-        doc.text("Total Salary: Rs. " + totalSalary, 20, 80);
-        doc.text("Other Income: Rs. " + totalOtherIncome, 20, 90);
-        doc.text("Total Income: Rs. " + totalIncome, 20, 100);
-        doc.text("Total Expenses: Rs. " + totalExpenses, 20, 110);
-        doc.text("Remaining Balance: Rs. " + remainingBalance, 20, 120);
-        doc.text("Money Lent: Rs. " + totalLent, 20, 130);
-        doc.text("Money Borrowed: Rs. " + totalBorrowed, 20, 140);
-        doc.text("Cash Balance: Rs. " + cashBalance, 20, 150);
-
-        doc.setFontSize(14);
-        doc.text("Transaction Details", 20, 170);
-
-        let y = 185;
-
-        transactions.forEach(function (item) {
-
-            if (y > 270) {
+        function checkPage(space) {
+            if (y + space > pageHeight - 15) {
                 doc.addPage();
                 y = 20;
             }
+        }
 
-            doc.setFontSize(10);
+        doc.setFontSize(20);
+        doc.text("Cresendo Monthly Report", 20, y);
+        y = y + 10;
 
-            doc.text(
-                String(item.date) + " | " +
-                item.type + " | " +
-                String(item.description || "") + " | Rs. " +
-                item.amount,
-                20,
-                y
-            );
+        doc.setFontSize(12);
+        doc.text("Month: " + report.monthLabel, 20, y);
+        y = y + 7;
+        doc.text("Status: " + report.status, 20, y);
+        y = y + 12;
 
-            y = y + 8;
+        doc.setFontSize(14);
+        doc.text("Financial Summary", 20, y);
+        y = y + 9;
 
+        doc.setFontSize(11);
+
+        getSummaryRows(report).forEach(function (row) {
+            checkPage(8);
+            doc.text(row[0], 20, y);
+            doc.text(moneyText(row[1]), 190, y, { align: "right" });
+            y = y + 7;
         });
 
-        doc.save("Finance-Report.pdf");
+        y = y + 6;
+        checkPage(20);
+        doc.setFontSize(14);
+        doc.text("Category-wise Expenses", 20, y);
+        y = y + 9;
+        doc.setFontSize(11);
+
+        if (report.categorySummary.length === 0) {
+            doc.text("No expenses", 20, y);
+            y = y + 7;
+        }
+
+        report.categorySummary.forEach(function (item) {
+            checkPage(8);
+            doc.text(item.category + " (" + item.count + ")", 20, y);
+            doc.text(moneyText(item.amount), 190, y, { align: "right" });
+            y = y + 7;
+        });
+
+        y = y + 6;
+        checkPage(20);
+        doc.setFontSize(14);
+        doc.text("Transaction History", 20, y);
+        y = y + 9;
+        doc.setFontSize(9);
+
+        if (report.transactions.length === 0) {
+            doc.text("No transactions", 20, y);
+        }
+
+        report.transactions.forEach(function (item) {
+
+            const sign = item.direction === "in" ? "+ " : "- ";
+            const text = formatDate(item.date) + " | " + item.type + " | " +
+                item.category + " | " + (item.title || "") +
+                (item.description ? " (" + item.description + ")" : "");
+
+            const lines = doc.splitTextToSize(text, 135);
+
+            checkPage(lines.length * 5 + 3);
+            doc.text(lines, 20, y);
+            doc.text(sign + moneyText(item.amount), 190, y, { align: "right" });
+            y = y + lines.length * 5 + 2;
+        });
+
+        doc.save(getFileName("pdf"));
 
     }
 
     function downloadExcel() {
 
-        let summaryData = [
-            ["My Finance Report"],
-            ["Report Type", reportType],
-            ["Period", getPeriodName()],
+        if (!report) {
+            return;
+        }
+
+        const summaryData = [
+            ["Cresendo Monthly Report"],
+            ["Month", report.monthLabel],
+            ["Status", report.status],
             [],
-            ["Financial Summary", "Amount"],
-            ["Total Salary", totalSalary],
-            ["Other Income", totalOtherIncome],
-            ["Total Income", totalIncome],
-            ["Total Expenses", totalExpenses],
-            ["Remaining Balance", remainingBalance],
-            ["Money Lent", totalLent],
-            ["Money Borrowed", totalBorrowed],
-            ["Cash Balance", cashBalance]
+            ["Financial Summary", "Amount (Rs.)"]
         ];
 
-        let transactionData = [
-            ["Date", "Type", "Description", "Amount"]
-        ];
+        getSummaryRows(report).forEach(function (row) {
+            summaryData.push([row[0], row[1]]);
+        });
 
-        transactions.forEach(function (item) {
+        const categoryData = [["Category", "Number of Expenses", "Amount (Rs.)"]];
 
+        report.categorySummary.forEach(function (item) {
+            categoryData.push([item.category, item.count, item.amount]);
+        });
+
+        const transactionData = [["Date", "Type", "Category", "Title", "Description", "Money In", "Money Out"]];
+
+        report.transactions.forEach(function (item) {
             transactionData.push([
                 item.date,
                 item.type,
+                item.category,
+                item.title,
                 item.description,
-                item.amount
+                item.direction === "in" ? item.amount : "",
+                item.direction === "out" ? item.amount : ""
             ]);
-
         });
 
-        let summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
+        const workbook = XLSX.utils.book_new();
 
-        let transactionSheet = XLSX.utils.aoa_to_sheet(transactionData);
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(summaryData), "Summary");
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(categoryData), "Categories");
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(transactionData), "Transactions");
 
-        let workbook = XLSX.utils.book_new();
+        XLSX.writeFile(workbook, getFileName("xlsx"));
 
-        XLSX.utils.book_append_sheet(
-            workbook,
-            summarySheet,
-            "Summary"
-        );
+    }
 
-        XLSX.utils.book_append_sheet(
-            workbook,
-            transactionSheet,
-            "Transactions"
-        );
+    let statusText = "Open (current month)";
+    let statusClass = "report-status report-status-open";
 
-        XLSX.writeFile(workbook, "Finance-Report.xlsx");
-
+    if (report && report.status === "Closed") {
+        statusText = "Closed";
+        statusClass = "report-status report-status-closed";
+    } else if (report && report.status === "Upcoming") {
+        statusText = "Upcoming month";
     }
 
     return (
@@ -286,159 +272,304 @@ function Reports(props) {
             <div className="reports-header">
                 <div>
                     <h2>Reports & Insights</h2>
-                    <p>Understand your financial activities</p>
+                    <p>Month-wise financial reports, closed automatically at month end</p>
                 </div>
             </div>
 
             <div className="report-filter">
 
                 <div>
-                    <label>Report Period</label>
-
-                    <select
-                        value={reportType}
-                        onChange={function (e) {
-                            setReportType(e.target.value);
-                        }}
-                    >
-                        <option value="Daily">Daily</option>
-                        <option value="Monthly">Monthly</option>
-                        <option value="Yearly">Yearly</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>Select Date</label>
+                    <label>Select Month</label>
 
                     <input
-                        type="date"
-                        value={selectedDate}
+                        type="month"
+                        max="9999-12"
+                        value={selectedMonth}
                         onChange={function (e) {
-                            setSelectedDate(e.target.value);
+                            if (e.target.value !== "") {
+                                setSelectedMonth(e.target.value);
+                            }
                         }}
                     />
                 </div>
 
-            </div>
-
-            <div className="report-balance-card">
-
-                <p>Remaining Balance After Expenses</p>
-
-                <h1>
-                    ₹{remainingBalance.toLocaleString("en-IN")}
-                </h1>
-
-                <span>
-                    Total Income - Total Expenses
-                </span>
-
-            </div>
-
-            <div className="report-summary">
-
-                <div className="report-card income-card">
-                    <p>Total Income</p>
-                    <h2>₹{totalIncome.toLocaleString("en-IN")}</h2>
-                    <small>Salary + Other Income</small>
-                </div>
-
-                <div className="report-card expense-card">
-                    <p>Total Expenses</p>
-                    <h2>₹{totalExpenses.toLocaleString("en-IN")}</h2>
-                    <small>Money spent</small>
-                </div>
-
-                <div className="report-card lent-card">
-                    <p>Money Lent</p>
-                    <h2>₹{totalLent.toLocaleString("en-IN")}</h2>
-                    <small>Money given to others</small>
-                </div>
-
-                <div className="report-card borrowed-card">
-                    <p>Money Borrowed</p>
-                    <h2>₹{totalBorrowed.toLocaleString("en-IN")}</h2>
-                    <small>Money received as loan</small>
+                <div>
+                    <label>Report Status</label>
+                    <span className={statusClass}>{statusText}</span>
                 </div>
 
             </div>
+
+            {error !== "" && (
+                <p className="report-error">{error}</p>
+            )}
+
+            {loading || !report ? (
+
+                <div className="report-income-details">
+                    <p>Loading report...</p>
+                </div>
+
+            ) : (
+
+                <>
+
+                    <div className="report-balance-card">
+
+                        <p>Closing Balance - {report.monthLabel}</p>
+
+                        <h1>{formatMoney(report.closingBalance)}</h1>
+
+                        <span>
+                            Opening {formatMoney(report.openingBalance)} + Net Cash Flow {formatMoney(report.netCashFlow)}
+                        </span>
+
+                    </div>
+
+                    <div className="report-summary">
+
+                        <div className="report-card income-card">
+                            <p>Total Income</p>
+                            <h2>{formatMoney(report.totalIncome)}</h2>
+                            <small>Salary + Other Income</small>
+                        </div>
+
+                        <div className="report-card expense-card">
+                            <p>Total Expenses</p>
+                            <h2>{formatMoney(report.totalExpenses)}</h2>
+                            <small>Money spent</small>
+                        </div>
+
+                        <div className="report-card lent-card">
+                            <p>Money Lent</p>
+                            <h2>{formatMoney(report.moneyLent)}</h2>
+                            <small>Received back {formatMoney(report.lentReceived)}</small>
+                        </div>
+
+                        <div className="report-card borrowed-card">
+                            <p>Money Borrowed</p>
+                            <h2>{formatMoney(report.moneyBorrowed)}</h2>
+                            <small>Repaid {formatMoney(report.borrowedRepaid)}</small>
+                        </div>
+
+                    </div>
+
+                    <div className="report-income-details">
+
+                        <h3>Monthly Summary</h3>
+
+                        <div className="report-detail-row">
+                            <span>Opening Balance</span>
+                            <strong>{formatMoney(report.openingBalance)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Total Salary</span>
+                            <strong className="report-positive">+ {formatMoney(report.totalSalary)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Other Income</span>
+                            <strong className="report-positive">+ {formatMoney(report.otherIncome)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Total Income</span>
+                            <strong>{formatMoney(report.totalIncome)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Money Received from Lent</span>
+                            <strong className="report-positive">+ {formatMoney(report.lentReceived)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Money Borrowed</span>
+                            <strong className="report-positive">+ {formatMoney(report.moneyBorrowed)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Total Expenses</span>
+                            <strong className="report-negative">- {formatMoney(report.totalExpenses)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Money Lent</span>
+                            <strong className="report-negative">- {formatMoney(report.moneyLent)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Borrowed Money Repaid</span>
+                            <strong className="report-negative">- {formatMoney(report.borrowedRepaid)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Loan Installment Payments</span>
+                            <strong className="report-negative">- {formatMoney(report.loanPayments)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Group Savings Contributions</span>
+                            <strong className="report-negative">- {formatMoney(report.groupSavingsContributions)}</strong>
+                        </div>
+
+                        <div className="report-detail-row final-balance">
+                            <span>Closing Balance</span>
+                            <strong>{formatMoney(report.closingBalance)}</strong>
+                        </div>
+
+                    </div>
+
+                    <div className="report-income-details">
+
+                        <h3>Category-wise Expenses</h3>
+
+                        {report.categorySummary.length === 0 ? (
+
+                            <p className="report-empty">No expenses in {report.monthLabel}</p>
+
+                        ) : (
+
+                            report.categorySummary.map(function (item) {
+
+                                let percent = 0;
+
+                                if (report.totalExpenses > 0) {
+                                    percent = (item.amount / report.totalExpenses) * 100;
+                                }
+
+                                return (
+
+                                    <div className="report-category-row" key={item.category}>
+
+                                        <div className="report-detail-row">
+                                            <span>{item.category} ({item.count})</span>
+                                            <strong>{formatMoney(item.amount)}</strong>
+                                        </div>
+
+                                        <div className="report-category-bar">
+                                            <div style={{ width: percent + "%" }}></div>
+                                        </div>
+
+                                    </div>
+
+                                );
+
+                            })
+
+                        )}
+
+                    </div>
+
+                    <div className="report-income-details">
+
+                        <h3>Transaction History ({report.transactions.length})</h3>
+
+                        {report.transactions.length === 0 ? (
+
+                            <p className="report-empty">No transactions in {report.monthLabel}</p>
+
+                        ) : (
+
+                            report.transactions.map(function (item, index) {
+
+                                return (
+
+                                    <div className="report-transaction-row" key={index}>
+
+                                        <div>
+                                            <strong>{item.title}</strong>
+                                            <p>{formatDate(item.date)} • {item.type} • {item.category}</p>
+                                        </div>
+
+                                        <strong className={item.direction === "in" ? "report-positive" : "report-negative"}>
+                                            {item.direction === "in" ? "+ " : "- "}{formatMoney(item.amount)}
+                                        </strong>
+
+                                    </div>
+
+                                );
+
+                            })
+
+                        )}
+
+                    </div>
+
+                    <div className="report-download">
+
+                        <h3>Download Report</h3>
+
+                        <p>
+                            Download the {report.monthLabel} financial report
+                        </p>
+
+                        <div className="report-download-buttons">
+
+                            <button
+                                className="pdf-button"
+                                onClick={downloadPDF}
+                            >
+                                ↓ Download PDF
+                            </button>
+
+                            <button
+                                className="excel-button"
+                                onClick={downloadExcel}
+                            >
+                                ↓ Download Excel
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </>
+
+            )}
 
             <div className="report-income-details">
 
-                <h3>Income Breakdown</h3>
+                <h3>Previous Monthly Reports</h3>
 
-                <div className="report-detail-row">
-                    <span>Salary</span>
-                    <strong>₹{totalSalary.toLocaleString("en-IN")}</strong>
-                </div>
+                {history.length === 0 ? (
 
-                <div className="report-detail-row">
-                    <span>Other Income</span>
-                    <strong>₹{totalOtherIncome.toLocaleString("en-IN")}</strong>
-                </div>
+                    <p className="report-empty">
+                        No closed reports yet. Each month is closed automatically when it ends.
+                    </p>
 
-                <div className="report-detail-row">
-                    <span>Total Income</span>
-                    <strong>₹{totalIncome.toLocaleString("en-IN")}</strong>
-                </div>
+                ) : (
 
-            </div>
+                    history.map(function (item) {
 
-            <div className="report-income-details">
+                        return (
 
-                <h3>Cash Balance</h3>
+                            <button
+                                type="button"
+                                key={item.month}
+                                className={item.month === selectedMonth ? "report-history-item report-history-active" : "report-history-item"}
+                                onClick={function () {
+                                    setSelectedMonth(item.month);
+                                    window.scrollTo({ top: 0, behavior: "smooth" });
+                                }}
+                            >
 
-                <div className="report-detail-row">
-                    <span>Remaining after expenses</span>
-                    <strong>₹{remainingBalance.toLocaleString("en-IN")}</strong>
-                </div>
+                                <div>
+                                    <strong>{item.monthLabel || formatMonth(item.month)}</strong>
+                                    <p>
+                                        Income {formatMoney(item.totalIncome)} • Expenses {formatMoney(item.totalExpenses)}
+                                    </p>
+                                </div>
 
-                <div className="report-detail-row">
-                    <span>Money Lent</span>
-                    <strong className="report-negative">
-                        - ₹{totalLent.toLocaleString("en-IN")}
-                    </strong>
-                </div>
+                                <span>{formatMoney(item.closingBalance)}</span>
 
-                <div className="report-detail-row">
-                    <span>Money Borrowed</span>
-                    <strong className="report-positive">
-                        + ₹{totalBorrowed.toLocaleString("en-IN")}
-                    </strong>
-                </div>
+                            </button>
 
-                <div className="report-detail-row final-balance">
-                    <span>Cash Balance</span>
-                    <strong>₹{cashBalance.toLocaleString("en-IN")}</strong>
-                </div>
+                        );
 
-            </div>
+                    })
 
-            <div className="report-download">
-
-                <h3>Download Report</h3>
-
-                <p>
-                    Download your {reportType.toLowerCase()} financial report
-                </p>
-
-                <div className="report-download-buttons">
-
-                    <button
-                        className="pdf-button"
-                        onClick={downloadPDF}
-                    >
-                        ↓ Download PDF
-                    </button>
-
-                    <button
-                        className="excel-button"
-                        onClick={downloadExcel}
-                    >
-                        ↓ Download Excel
-                    </button>
-
-                </div>
+                )}
 
             </div>
 

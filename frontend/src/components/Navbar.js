@@ -8,6 +8,7 @@ function Navbar() {
     const [unreadCount, setUnreadCount] = useState(0);
     const [notifications, setNotifications] = useState([]);
     const [showDropdown, setShowDropdown] = useState(false);
+    const [notifError, setNotifError] = useState("");
 
     const dropdownRef = useRef(null);
 
@@ -124,7 +125,7 @@ function Navbar() {
 
             fetchNotifications();
 
-        }, 60000);
+        }, 30000);
 
         return function () {
 
@@ -189,6 +190,108 @@ function Navbar() {
             fetchUnreadCount();
 
         }
+
+    }
+
+    // MARK ONE NOTIFICATION AS READ
+
+    async function markAsRead(id) {
+
+        const token = localStorage.getItem("userToken");
+
+        if (!token) {
+            return;
+        }
+
+        // Update the screen immediately, then confirm with the server
+        setNotifications(function (previous) {
+
+            return previous.map(function (item) {
+
+                if (item._id === id) {
+                    return { ...item, isRead: true };
+                }
+
+                return item;
+            });
+
+        });
+
+        setUnreadCount(function (previous) {
+            return previous > 0 ? previous - 1 : 0;
+        });
+
+        try {
+
+            const response = await fetch(
+                API_URL + "/api/notification/read/" + id,
+                {
+                    method: "PUT",
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                setNotifError("Unable to update notification");
+            } else {
+                setNotifError("");
+            }
+
+        } catch (error) {
+
+            setNotifError("Unable to update notification");
+
+        }
+
+        fetchUnreadCount();
+
+    }
+
+    // MARK ALL NOTIFICATIONS AS READ
+
+    async function markAllAsRead() {
+
+        const token = localStorage.getItem("userToken");
+
+        if (!token) {
+            return;
+        }
+
+        setNotifications(function (previous) {
+            return previous.map(function (item) {
+                return { ...item, isRead: true };
+            });
+        });
+
+        setUnreadCount(0);
+
+        try {
+
+            const response = await fetch(
+                API_URL + "/api/notification/read-all",
+                {
+                    method: "PUT",
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                setNotifError("Unable to update notifications");
+            } else {
+                setNotifError("");
+            }
+
+        } catch (error) {
+
+            setNotifError("Unable to update notifications");
+
+        }
+
+        fetchUnreadCount();
 
     }
 
@@ -274,17 +377,39 @@ function Navbar() {
 
                                 <span>Notifications</span>
 
-                                {unreadCount > 0 && (
+                                <div className="navbar-notif-header-right">
 
-                                    <span className="navbar-notif-count">
+                                    {unreadCount > 0 && (
 
-                                        {unreadCount} New
+                                        <span className="navbar-notif-count">
 
-                                    </span>
+                                            {unreadCount} New
 
-                                )}
+                                        </span>
+
+                                    )}
+
+                                    {unreadCount > 0 && (
+
+                                        <button
+                                            type="button"
+                                            className="navbar-mark-all"
+                                            onClick={markAllAsRead}
+                                        >
+                                            Mark all as read
+                                        </button>
+
+                                    )}
+
+                                </div>
 
                             </div>
+
+                            {notifError !== "" && (
+
+                                <p className="navbar-notif-error">{notifError}</p>
+
+                            )}
 
                             {notifications.length === 0 ? (
 
@@ -319,6 +444,11 @@ function Navbar() {
                                             <div
                                                 key={item._id}
                                                 className={itemClass}
+                                                onClick={function () {
+                                                    if (!item.isRead) {
+                                                        markAsRead(item._id);
+                                                    }
+                                                }}
                                             >
 
                                                 <div className="navbar-notif-icon">
@@ -342,6 +472,21 @@ function Navbar() {
                                                         {formatDate(item.createdAt)}
 
                                                     </span>
+
+                                                    {!item.isRead && (
+
+                                                        <button
+                                                            type="button"
+                                                            className="navbar-notif-read-btn"
+                                                            onClick={function (event) {
+                                                                event.stopPropagation();
+                                                                markAsRead(item._id);
+                                                            }}
+                                                        >
+                                                            Mark as read
+                                                        </button>
+
+                                                    )}
 
                                                 </div>
 

@@ -376,3 +376,145 @@
         width: 100%;
     }
 }
+
+/* Report status badge */
+
+.report-status {
+    display: inline-block;
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    width: 100%;
+    text-align: center;
+}
+
+.report-status-open {
+    background: #F0E1D2;
+    color: #95602E;
+    border: 1px solid #D5BBA7;
+}
+
+.report-status-closed {
+    background: #DCEBDD;
+    color: #28613B;
+    border: 1px solid #BFD8C2;
+}
+
+.report-error {
+    color: #B53D3D;
+    font-size: 13px;
+    margin-bottom: 15px;
+}
+
+.report-empty {
+    color: #795D69;
+    font-size: 13px;
+}
+
+/* Category bars */
+
+.report-category-row .report-detail-row {
+    border-bottom: none;
+    padding-bottom: 6px;
+}
+
+.report-category-bar {
+    width: 100%;
+    height: 6px;
+    background: #E4CCB8;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+
+.report-category-bar div {
+    height: 100%;
+    background: #4B172D;
+    border-radius: 10px;
+}
+
+/* Transaction list */
+
+.report-transaction-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid #D5BBA7;
+}
+
+.report-transaction-row:last-child {
+    border-bottom: none;
+}
+
+.report-transaction-row > div {
+    min-width: 0;
+}
+
+.report-transaction-row > div strong {
+    display: block;
+    font-size: 13px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.report-transaction-row p {
+    margin: 3px 0 0;
+    font-size: 11px;
+    color: #795D69;
+    overflow-wrap: anywhere;
+}
+
+.report-transaction-row > strong {
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Previous reports */
+
+.report-history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 8px;
+    background: #E8D5C3;
+    border: 1px solid #D5BBA7;
+    border-radius: 10px;
+    color: #4B172D;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.report-history-item:hover,
+.report-history-active {
+    border-color: #4B172D;
+    background: #E4CCB8;
+}
+
+.report-history-item p {
+    margin: 3px 0 0;
+    font-size: 11px;
+    color: #795D69;
+}
+
+.report-history-item > span {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+
+    .report-filter div {
+        flex: 1 1 100%;
+    }
+
+    .report-history-item {
+        flex-wrap: wrap;
+    }
+}

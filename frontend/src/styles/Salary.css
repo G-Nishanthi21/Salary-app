@@ -246,3 +246,30 @@
     }
 
 }
+
+/* Salary month help text and messages */
+
+.salary-help {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    color: #795D69;
+    line-height: 1.4;
+}
+
+.salary-message-error {
+    color: #B53D3D;
+    font-size: 12px;
+    margin-top: 12px;
+}
+
+.salary-message-success {
+    color: #28613B;
+    font-size: 12px;
+    margin-top: 12px;
+}
+
+.salary-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

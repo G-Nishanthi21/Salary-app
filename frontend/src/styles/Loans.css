@@ -454,3 +454,390 @@
         font-size: 12px;
     }
 }
+
+/* ---------- Tabs: Money Lent / Money Borrowed / Loan Management ---------- */
+
+.loan-tabs {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    padding: 5px;
+    margin-bottom: 20px;
+    background: #E4CCB8;
+    border: 1px solid #D5BBA7;
+    border-radius: 12px;
+    overflow-x: auto;
+}
+
+.loan-tab {
+    flex: 1;
+    min-width: max-content;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #704A5C;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: 0.2s;
+}
+
+.loan-tab:hover {
+    background: #F0E1D2;
+}
+
+.loan-tab-active,
+.loan-tab-active:hover {
+    background: #4B172D;
+    color: #F0E1D2;
+}
+
+.loan-section {
+    width: 100%;
+}
+
+/* Summary with three cards */
+
+.loan-summary-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.loan-summary-highlight {
+    background: #4B172D;
+    color: #F0E1D2;
+    border-color: #4B172D;
+}
+
+.loan-summary-highlight p {
+    color: #E4CCB8;
+}
+
+/* Two-column form */
+
+.loan-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+    width: 100%;
+}
+
+.loan-success {
+    color: #28613B;
+    font-size: 12px;
+    margin-bottom: 12px;
+}
+
+.loan-submit:disabled,
+.loan-payment-form button:disabled,
+.loan-delete-link:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Record card */
+
+.loan-record-card {
+    width: 100%;
+    padding: 16px;
+    margin-bottom: 14px;
+    background: #E8D5C3;
+    border: 1px solid #D5BBA7;
+    border-radius: 12px;
+}
+
+.loan-record-card:last-child {
+    margin-bottom: 0;
+}
+
+.loan-record-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.loan-record-top h4 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.loan-record-top p {
+    margin: 0 0 3px;
+    font-size: 12px;
+    color: #795D69;
+    overflow-wrap: anywhere;
+}
+
+.loan-status {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.loan-status-pending {
+    background: #F0E1D2;
+    color: #95602E;
+    border: 1px solid #D5BBA7;
+}
+
+.loan-status-partial {
+    background: #F3E3C4;
+    color: #95602E;
+}
+
+.loan-status-completed {
+    background: #DCEBDD;
+    color: #28613B;
+}
+
+.loan-status-overdue {
+    background: #F6D9D9;
+    color: #B53D3D;
+}
+
+.loan-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.loan-detail-grid div {
+    padding: 10px;
+    background: #F0E1D2;
+    border-radius: 9px;
+}
+
+.loan-detail-grid span {
+    display: block;
+    font-size: 11px;
+    color: #795D69;
+    margin-bottom: 4px;
+}
+
+.loan-detail-grid strong {
+    font-size: 13px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+/* Progress */
+
+.loan-progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #795D69;
+    margin-bottom: 6px;
+}
+
+.loan-progress-info strong {
+    color: #4B172D;
+}
+
+.loan-progress-bar {
+    width: 100%;
+    height: 8px;
+    background: #D5BBA7;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 14px;
+}
+
+.loan-progress-fill {
+    height: 100%;
+    max-width: 100%;
+    background: #4B172D;
+    border-radius: 10px;
+    transition: width 0.3s;
+}
+
+.loan-note {
+    font-size: 11px;
+    color: #795D69;
+    margin: -6px 0 12px;
+}
+
+/* Payment form */
+
+.loan-payment-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.3fr auto;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.loan-payment-form input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    background: #F0E1D2;
+    color: #4B172D;
+    outline: none;
+    font-size: 13px;
+}
+
+.loan-payment-form input:focus {
+    border-color: #4B172D;
+}
+
+.loan-payment-form button {
+    padding: 10px 14px;
+    border: none;
+    border-radius: 8px;
+    background: #4B172D;
+    color: #F0E1D2;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.loan-payment-form button:hover {
+    background: #71304B;
+}
+
+.loan-record-card .repayment-history {
+    margin-top: 10px;
+    background: #F0E1D2;
+}
+
+.loan-toggle-history {
+    display: block;
+    margin-top: 6px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #783B54;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.loan-delete-link {
+    display: block;
+    margin: 14px 0 0 auto;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #B53D3D;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* Upcoming reminders */
+
+.loan-reminder-box {
+    width: 100%;
+    padding: 16px 18px;
+    margin-bottom: 25px;
+    background: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-left: 4px solid #4B172D;
+    border-radius: 14px;
+}
+
+.loan-reminder-box h3 {
+    font-size: 15px;
+    margin: 0 0 10px;
+    color: #4B172D;
+}
+
+.loan-reminder-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #D5BBA7;
+}
+
+.loan-reminder-item:last-child {
+    border-bottom: none;
+}
+
+.loan-reminder-item p {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: #795D69;
+}
+
+.loan-reminder-today p {
+    color: #95602E;
+    font-weight: 600;
+}
+
+.loan-reminder-overdue p {
+    color: #B53D3D;
+    font-weight: 600;
+}
+
+/* Responsive */
+
+@media (max-width: 900px) {
+
+    .loan-payment-form {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .loan-payment-form button {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 768px) {
+
+    .loan-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .loan-record-card {
+        padding: 13px;
+    }
+}
+
+@media (max-width: 560px) {
+
+    .loan-summary-three {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .loan-summary-three .loan-summary-highlight {
+        grid-column: 1 / -1;
+    }
+
+    .loan-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .loan-tab {
+        font-size: 12px;
+        padding: 9px 10px;
+    }
+}
+
+@media (max-width: 380px) {
+
+    .loan-payment-form {
+        grid-template-columns: 1fr;
+    }
+
+    .loan-detail-grid {
+        gap: 7px;
+    }
+
+    .loan-detail-grid div {
+        padding: 8px;
+    }
+}

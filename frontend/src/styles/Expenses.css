@@ -462,3 +462,142 @@
         flex: 1;
     }
 }
+
+/* Month selector on the summary card */
+
+.expense-summary-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.expense-summary-top p {
+    margin: 0;
+}
+
+.expense-month-input {
+    padding: 7px 10px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    background: #F0E1D2;
+    color: #4B172D;
+    font-size: 13px;
+    outline: none;
+    max-width: 100%;
+}
+
+.total-expense-card h2 {
+    margin-top: 12px;
+}
+
+/* Add New Category */
+
+.expense-new-category {
+    width: 100%;
+    margin: -5px 0 17px;
+    padding: 14px;
+    background: #E4CCB8;
+    border: 1px dashed #D5BBA7;
+    border-radius: 10px;
+}
+
+.expense-new-category label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #704A5C;
+}
+
+.expense-new-category-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+
+.expense-new-category-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    background: #E8D5C3;
+    color: #4B172D;
+    font-size: 14px;
+    outline: none;
+}
+
+.expense-new-category-row input:focus {
+    border-color: #4B172D;
+}
+
+.expense-category-save,
+.expense-category-cancel {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.expense-category-save {
+    background: #4B172D;
+    color: #F0E1D2;
+    border: none;
+}
+
+.expense-category-save:hover {
+    background: #71304B;
+}
+
+.expense-category-save:disabled,
+.expense-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.expense-category-cancel {
+    background: transparent;
+    color: #4B172D;
+    border: 1px solid #D5BBA7;
+}
+
+.expense-new-category .expense-error {
+    margin: 8px 0 0;
+}
+
+.expense-today-link {
+    margin-top: 6px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #783B54;
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.expense-success {
+    color: #28613B;
+    font-size: 12px;
+    margin-bottom: 12px;
+}
+
+@media (max-width: 480px) {
+
+    .expense-new-category-row {
+        flex-wrap: wrap;
+    }
+
+    .expense-new-category-row input {
+        flex: 1 1 100%;
+    }
+
+    .expense-category-save,
+    .expense-category-cancel {
+        flex: 1;
+    }
+}

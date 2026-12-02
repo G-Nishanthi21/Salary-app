@@ -1,73 +1,81 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import "../styles/Transaction.css";
+import {
+    apiRequest,
+    getCurrentMonth,
+    formatDate,
+    formatMonth,
+    formatMoney
+} from "../utils/helpers";
 
-function Transaction(props) {
+// Which transaction types belong to each filter button
+const FILTER_TYPES = {
+    Income: ["Income"],
+    Expense: ["Expense"],
+    Loans: ["Lent", "Lent Received", "Borrowed", "Borrowed Repaid", "Loan Payment"],
+    Savings: ["Group Savings", "Savings"]
+};
+
+function Transaction() {
 
     const [filter, setFilter] = useState("All");
     const [search, setSearch] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("All");
     const [minAmount, setMinAmount] = useState("");
     const [maxAmount, setMaxAmount] = useState("");
+    const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
 
-    const salaryHistory = props.salaryHistory || [];
-    const otherIncome = props.otherIncome || [];
-    const expenses = props.expenses || [];
-    const loans = props.loans || [];
+    const [transactions, setTransactions] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-    const transactions = [];
+    useEffect(function () {
 
-    salaryHistory.forEach(function (salary) {
+        let active = true;
 
-        transactions.push({
-            id: salary._id || salary.id,
-            title: "Salary",
-            category: "Salary",
-            type: "Income",
-            amount: Number(salary.amount),
-            date: salary.date
-        });
+        async function loadTransactions() {
 
-    });
+            try {
 
-    otherIncome.forEach(function (income) {
+                setLoading(true);
 
-        transactions.push({
-            id: income._id || income.id,
-            title: income.description,
-            category: "Other Income",
-            type: "Income",
-            amount: Number(income.amount),
-            date: income.date
-        });
+                let path = "/api/transaction/all";
 
-    });
+                if (selectedMonth !== "All") {
+                    path = path + "?month=" + selectedMonth;
+                }
 
-    expenses.forEach(function (expense) {
+                const data = await apiRequest(path, "GET");
 
-        transactions.push({
-            id: expense._id || expense.id,
-            title: expense.description || expense.category,
-            category: expense.category,
-            type: "Expense",
-            amount: Number(expense.amount),
-            date: expense.date
-        });
+                if (active) {
+                    setTransactions(data.transactions || []);
+                    setError("");
+                }
 
-    });
+            } catch (err) {
 
-    loans.forEach(function (loan) {
+                if (active) {
+                    setError(err.message || "Unable to load transactions");
+                }
 
-        transactions.push({
-            id: loan._id || loan.id,
-            title: loan.person,
-            category: loan.type === "Lent" ? "Money Lent" : "Money Borrowed",
-            type: loan.type,
-            amount: Number(loan.amount),
-            date: loan.date
-        });
+            } finally {
 
-    });
+                if (active) {
+                    setLoading(false);
+                }
+
+            }
+
+        }
+
+        loadTransactions();
+
+        return function () {
+            active = false;
+        };
+
+    }, [selectedMonth]);
 
     const categories = [];
 
@@ -91,14 +99,7 @@ function Transaction(props) {
 
         if (filter === "All") {
             typeMatch = true;
-        } else if (filter === "Income" && transaction.type === "Income") {
-            typeMatch = true;
-        } else if (filter === "Expense" && transaction.type === "Expense") {
-            typeMatch = true;
-        } else if (
-            filter === "Loans" &&
-            (transaction.type === "Lent" || transaction.type === "Borrowed")
-        ) {
+        } else if (FILTER_TYPES[filter] && FILTER_TYPES[filter].includes(transaction.type)) {
             typeMatch = true;
         }
 
@@ -110,13 +111,14 @@ function Transaction(props) {
         }
 
         let searchText = search.toLowerCase();
-        let title = String(transaction.title || "").toLowerCase();
-        let category = String(transaction.category || "").toLowerCase();
+        let text = (
+            String(transaction.title || "") + " " +
+            String(transaction.category || "") + " " +
+            String(transaction.description || "") + " " +
+            String(transaction.type || "")
+        ).toLowerCase();
 
-        if (
-            title.includes(searchText) ||
-            category.includes(searchText)
-        ) {
+        if (text.includes(searchText)) {
             searchMatch = true;
         }
 
@@ -152,6 +154,8 @@ function Transaction(props) {
 
     let totalIncome = 0;
     let totalExpense = 0;
+    let totalIn = 0;
+    let totalOut = 0;
 
     filteredTransactions.forEach(function (transaction) {
 
@@ -159,6 +163,12 @@ function Transaction(props) {
             totalIncome = totalIncome + transaction.amount;
         } else if (transaction.type === "Expense") {
             totalExpense = totalExpense + transaction.amount;
+        }
+
+        if (transaction.direction === "in") {
+            totalIn = totalIn + transaction.amount;
+        } else {
+            totalOut = totalOut + transaction.amount;
         }
 
     });
@@ -173,6 +183,21 @@ function Transaction(props) {
 
     }
 
+    function getAmountClass(transaction) {
+
+        if (transaction.type === "Income") {
+            return "transaction-income";
+        }
+
+        if (transaction.type === "Expense") {
+            return "transaction-expense";
+        }
+
+        return "transaction-loan";
+    }
+
+    const periodName = selectedMonth === "All" ? "All Months" : formatMonth(selectedMonth);
+
     return (
 
         <div className="transaction-page">
@@ -180,7 +205,7 @@ function Transaction(props) {
             <h2>Transactions</h2>
 
             <p className="transaction-subtitle">
-                View all your financial activities
+                View all your financial activities - {periodName}
             </p>
 
             <div className="transaction-summary">
@@ -188,14 +213,28 @@ function Transaction(props) {
                 <div className="transaction-summary-card">
                     <p>Income</p>
                     <h3 className="transaction-income">
-                        ₹{totalIncome.toLocaleString("en-IN")}
+                        {formatMoney(totalIncome)}
                     </h3>
                 </div>
 
                 <div className="transaction-summary-card">
                     <p>Expenses</p>
                     <h3 className="transaction-expense">
-                        ₹{totalExpense.toLocaleString("en-IN")}
+                        {formatMoney(totalExpense)}
+                    </h3>
+                </div>
+
+                <div className="transaction-summary-card">
+                    <p>Total Money In</p>
+                    <h3 className="transaction-income">
+                        {formatMoney(totalIn)}
+                    </h3>
+                </div>
+
+                <div className="transaction-summary-card">
+                    <p>Total Money Out</p>
+                    <h3 className="transaction-expense">
+                        {formatMoney(totalOut)}
                     </h3>
                 </div>
 
@@ -203,33 +242,19 @@ function Transaction(props) {
 
             <div className="transaction-filters">
 
-                <button
-                    className={filter === "All" ? "selected-filter" : ""}
-                    onClick={() => setFilter("All")}
-                >
-                    All
-                </button>
+                {["All", "Income", "Expense", "Loans", "Savings"].map(function (item) {
 
-                <button
-                    className={filter === "Income" ? "selected-filter" : ""}
-                    onClick={() => setFilter("Income")}
-                >
-                    Income
-                </button>
+                    return (
+                        <button
+                            key={item}
+                            className={filter === item ? "selected-filter" : ""}
+                            onClick={() => setFilter(item)}
+                        >
+                            {item}
+                        </button>
+                    );
 
-                <button
-                    className={filter === "Expense" ? "selected-filter" : ""}
-                    onClick={() => setFilter("Expense")}
-                >
-                    Expense
-                </button>
-
-                <button
-                    className={filter === "Loans" ? "selected-filter" : ""}
-                    onClick={() => setFilter("Loans")}
-                >
-                    Loans
-                </button>
+                })}
 
             </div>
 
@@ -251,6 +276,37 @@ function Transaction(props) {
                 </div>
 
                 <div className="transaction-filter-row">
+
+                    <div className="transaction-filter-field">
+
+                        <label>Month</label>
+
+                        <div className="transaction-month-row">
+
+                            <input
+                                type="month"
+                                max="9999-12"
+                                value={selectedMonth === "All" ? "" : selectedMonth}
+                                onChange={function (e) {
+                                    setSelectedMonth(e.target.value === "" ? "All" : e.target.value);
+                                    setCategoryFilter("All");
+                                }}
+                            />
+
+                            <button
+                                type="button"
+                                className={selectedMonth === "All" ? "transaction-all-months selected-filter" : "transaction-all-months"}
+                                onClick={function () {
+                                    setSelectedMonth("All");
+                                    setCategoryFilter("All");
+                                }}
+                            >
+                                All
+                            </button>
+
+                        </div>
+
+                    </div>
 
                     <div className="transaction-filter-field">
 
@@ -328,7 +384,15 @@ function Transaction(props) {
 
                 <h3>Transaction History</h3>
 
-                {filteredTransactions.length === 0 ? (
+                {error !== "" && (
+                    <p className="no-transactions">{error}</p>
+                )}
+
+                {loading ? (
+
+                    <p className="no-transactions">Loading transactions...</p>
+
+                ) : filteredTransactions.length === 0 ? (
 
                     <p className="no-transactions">
                         No transactions found
@@ -342,7 +406,7 @@ function Transaction(props) {
 
                             <div
                                 className="transaction-item"
-                                key={transaction.type + "-" + transaction.id + "-" + index}
+                                key={transaction.entryId || (transaction.type + "-" + transaction.id + "-" + index)}
                             >
 
                                 <div className="transaction-details">
@@ -351,22 +415,15 @@ function Transaction(props) {
 
                                     <p>{transaction.category}</p>
 
-                                    <span>{transaction.date}</span>
+                                    <span>{formatDate(transaction.date)}</span>
 
                                 </div>
 
                                 <div className="transaction-amount">
 
-                                    <h4 className={
-                                        transaction.type === "Income"
-                                            ? "transaction-income"
-                                            : transaction.type === "Expense"
-                                                ? "transaction-expense"
-                                                : "transaction-loan"
-                                    }>
-                                        {transaction.type === "Income" ? "+" :
-                                            transaction.type === "Expense" ? "-" : ""}
-                                        ₹{transaction.amount.toLocaleString("en-IN")}
+                                    <h4 className={getAmountClass(transaction)}>
+                                        {transaction.direction === "in" ? "+" : "-"}
+                                        {formatMoney(transaction.amount)}
                                     </h4>
 
                                     <span>{transaction.type}</span>

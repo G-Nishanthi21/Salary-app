@@ -1,14 +1,51 @@
 
 import React, { useState, useEffect } from "react";
-import API_URL from "../api";
 import "../styles/Dashboard.css";
+import {
+    apiRequest,
+    getCurrentMonth,
+    formatDate,
+    formatMonth,
+    formatMoney
+} from "../utils/helpers";
+
+const EMPTY_SUMMARY = {
+    currentMonthSalary: 0,
+    currentMonthOtherIncome: 0,
+    currentMonthIncome: 0,
+    currentMonthExpenses: 0,
+    currentMonthRemaining: 0,
+    currentMonthGroupSavings: 0,
+    currentMonthLoanPayments: 0,
+    openingBalance: 0,
+    closingBalance: 0,
+    monthlyCashFlow: {
+        moneyIn: 0,
+        moneyOut: 0,
+        net: 0,
+        moneyLent: 0,
+        lentReceived: 0,
+        moneyBorrowed: 0,
+        borrowedRepaid: 0,
+        loanPayments: 0,
+        groupSavings: 0
+    },
+    recentExpenses: [],
+    availableBalance: 0,
+    moneyLentPending: 0,
+    moneyBorrowedPending: 0,
+    totalLoanOutstanding: 0,
+    groupSavingsRemaining: 0
+};
 
 function Dashboard() {
 
-    const [salaryHistory, setSalaryHistory] = useState([]);
-    const [otherIncome, setOtherIncome] = useState([]);
-    const [expenses, setExpenses] = useState([]);
-    const [loans, setLoans] = useState([]);
+    const currentMonth = getCurrentMonth();
+
+    const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+    const [summary, setSummary] = useState(EMPTY_SUMMARY);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
     const [monthlyBudget, setMonthlyBudget] = useState(
         Number(localStorage.getItem("monthlyBudget")) || 0
@@ -22,126 +59,52 @@ function Dashboard() {
 
     useEffect(function () {
 
-        const token = localStorage.getItem("userToken");
+        let active = true;
 
-        fetch(API_URL + "/api/salary/all", {
-            method: "GET",
-            headers: {
-                "Authorization": "Bearer " + token
-            }
-        })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(function (data) {
+        async function loadSummary() {
 
-            if (data.salaries) {
-                setSalaryHistory(data.salaries);
-            }
+            try {
 
-        });
+                setLoading(true);
 
-        fetch(API_URL + "/api/other-income/all", {
-            method: "GET",
-            headers: {
-                "Authorization": "Bearer " + token
-            }
-        })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(function (data) {
+                const data = await apiRequest(
+                    "/api/dashboard/summary?month=" + selectedMonth,
+                    "GET"
+                );
 
-            if (data.otherIncome) {
-                setOtherIncome(data.otherIncome);
-            }
+                if (active) {
+                    setSummary({ ...EMPTY_SUMMARY, ...data });
+                    setError("");
+                }
 
-        });
+            } catch (err) {
 
-        fetch(API_URL + "/api/expense/all", {
-            method: "GET",
-            headers: {
-                "Authorization": "Bearer " + token
-            }
-        })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(function (data) {
+                if (active) {
+                    setError(err.message || "Unable to load dashboard");
+                }
 
-            if (data.expenses) {
-                setExpenses(data.expenses);
-            }
+            } finally {
 
-        });
+                if (active) {
+                    setLoading(false);
+                }
 
-        fetch(API_URL + "/api/loan/all", {
-            method: "GET",
-            headers: {
-                "Authorization": "Bearer " + token
-            }
-        })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(function (data) {
-
-            if (data.loans) {
-                setLoans(data.loans);
-            }
-
-        });
-
-    }, []);
-
-    let today = new Date();
-
-    let currentMonth =
-        today.getFullYear() + "-" +
-        String(today.getMonth() + 1).padStart(2, "0");
-
-    let totalSalary = 0;
-    let totalOtherIncome = 0;
-    let totalExpenses = 0;
-    let totalLent = 0;
-    let totalBorrowed = 0;
-    let monthlyExpenses = 0;
-
-    salaryHistory.forEach(function (salary) {
-        totalSalary = totalSalary + Number(salary.amount);
-    });
-
-    otherIncome.forEach(function (income) {
-        totalOtherIncome = totalOtherIncome + Number(income.amount);
-    });
-
-    expenses.forEach(function (expense) {
-
-        totalExpenses = totalExpenses + Number(expense.amount);
-
-        if (expense.date && String(expense.date).substring(0, 7) === currentMonth) {
-            monthlyExpenses = monthlyExpenses + Number(expense.amount);
-        }
-
-    });
-
-    loans.forEach(function (loan) {
-
-        if (loan.status === "Pending") {
-
-            if (loan.loanType === "Lent") {
-                totalLent = totalLent + Number(loan.amount);
-            } else if (loan.loanType === "Borrowed") {
-                totalBorrowed = totalBorrowed + Number(loan.amount);
             }
 
         }
 
-    });
+        loadSummary();
 
-    let totalIncome = totalSalary + totalOtherIncome;
+        return function () {
+            active = false;
+        };
 
-    let availableBalance = totalIncome - totalExpenses - totalLent + totalBorrowed;
+    }, [selectedMonth]);
+
+    const isCurrentMonth = selectedMonth === currentMonth;
+    const monthName = formatMonth(selectedMonth);
+    const cashFlow = summary.monthlyCashFlow || EMPTY_SUMMARY.monthlyCashFlow;
+    const monthlyExpenses = Number(summary.currentMonthExpenses || 0);
 
     let remainingBudget = monthlyBudget - monthlyExpenses;
 
@@ -171,6 +134,8 @@ function Dashboard() {
         localStorage.setItem("monthlyBudget", monthlyBudget);
     }, [monthlyBudget]);
 
+    const recentExpenses = summary.recentExpenses || [];
+
     return (
 
         <div className="dashboard-page">
@@ -183,34 +148,58 @@ function Dashboard() {
                     <p>Track your money, manage your future.</p>
                 </div>
 
-                <div className="dashboard-date">
-                    <span>▦</span>
-                    {new Date().toLocaleDateString("en-IN")}
+                <div className="dashboard-month-picker">
+                    <label htmlFor="dashboard-month">Month</label>
+                    <input
+                        id="dashboard-month"
+                        type="month"
+                        value={selectedMonth}
+                        max="9999-12"
+                        onChange={function (e) {
+                            if (e.target.value !== "") {
+                                setSelectedMonth(e.target.value);
+                            }
+                        }}
+                    />
+                    {!isCurrentMonth && (
+                        <button
+                            type="button"
+                            onClick={function () {
+                                setSelectedMonth(currentMonth);
+                            }}
+                        >
+                            This month
+                        </button>
+                    )}
                 </div>
 
             </div>
 
+            {error !== "" && (
+                <p className="budget-error dashboard-error">{error}</p>
+            )}
+
             <div className="balance-main-card">
 
                 <div className="balance-card-top">
-                    <span>◈ Total Balance</span>
+                    <span>◈ Available Balance</span>
                     <span className="balance-status">My Wallet</span>
                 </div>
 
-                <h1>₹{availableBalance.toLocaleString("en-IN")}</h1>
+                <h1>{loading ? "..." : formatMoney(summary.availableBalance)}</h1>
 
-                <p>Your available cash balance</p>
+                <p>Your overall available cash across all months</p>
 
                 <div className="balance-card-bottom">
 
                     <div>
                         <span>↗</span>
-                        Income ₹{totalIncome.toLocaleString("en-IN")}
+                        {monthName} In {formatMoney(cashFlow.moneyIn)}
                     </div>
 
                     <div>
                         <span>↘</span>
-                        Expenses ₹{totalExpenses.toLocaleString("en-IN")}
+                        {monthName} Out {formatMoney(cashFlow.moneyOut)}
                     </div>
 
                 </div>
@@ -218,38 +207,146 @@ function Dashboard() {
             </div>
 
             <div className="dashboard-section-heading">
-                <h3>Financial Summary</h3>
-                <p>Your money overview</p>
+                <h3>{monthName} Summary</h3>
+                <p>Salary, income and expenses of this month only</p>
             </div>
 
             <div className="dashboard-cards">
 
                 <div className="dashboard-card income-card">
+                    <div className="dashboard-card-icon">₹</div>
+                    <p>{isCurrentMonth ? "Current Month Salary" : "Salary"}</p>
+                    <h3>{formatMoney(summary.currentMonthSalary)}</h3>
+                    <span>Salary for {monthName}</span>
+                </div>
+
+                <div className="dashboard-card income-card">
                     <div className="dashboard-card-icon">↗</div>
-                    <p>Total Income</p>
-                    <h3>₹{totalIncome.toLocaleString("en-IN")}</h3>
-                    <span>Salary + Other Income</span>
+                    <p>{isCurrentMonth ? "Current Month Income" : "Total Income"}</p>
+                    <h3>{formatMoney(summary.currentMonthIncome)}</h3>
+                    <span>Salary + Other Income ({formatMoney(summary.currentMonthOtherIncome)})</span>
                 </div>
 
                 <div className="dashboard-card expense-card">
                     <div className="dashboard-card-icon">↘</div>
-                    <p>Total Expenses</p>
-                    <h3>₹{totalExpenses.toLocaleString("en-IN")}</h3>
-                    <span>Your total spending</span>
+                    <p>{isCurrentMonth ? "Current Month Expenses" : "Expenses"}</p>
+                    <h3>{formatMoney(summary.currentMonthExpenses)}</h3>
+                    <span>Spending in {monthName}</span>
                 </div>
+
+                <div className="dashboard-card borrowed-card">
+                    <div className="dashboard-card-icon">=</div>
+                    <p>Remaining This Month</p>
+                    <h3>{formatMoney(summary.currentMonthRemaining)}</h3>
+                    <span>Income - Expenses</span>
+                </div>
+
+            </div>
+
+            <div className="dashboard-section-heading">
+                <h3>Pending &amp; Outstanding</h3>
+                <p>Balances that continue across months</p>
+            </div>
+
+            <div className="dashboard-cards">
 
                 <div className="dashboard-card lent-card">
                     <div className="dashboard-card-icon">↗</div>
-                    <p>Money Lent</p>
-                    <h3>₹{totalLent.toLocaleString("en-IN")}</h3>
+                    <p>Money Lent Pending</p>
+                    <h3>{formatMoney(summary.moneyLentPending)}</h3>
                     <span>Pending to receive</span>
                 </div>
 
                 <div className="dashboard-card borrowed-card">
                     <div className="dashboard-card-icon">↙</div>
-                    <p>Money Borrowed</p>
-                    <h3>₹{totalBorrowed.toLocaleString("en-IN")}</h3>
+                    <p>Money Borrowed Pending</p>
+                    <h3>{formatMoney(summary.moneyBorrowedPending)}</h3>
                     <span>Pending to repay</span>
+                </div>
+
+                <div className="dashboard-card expense-card">
+                    <div className="dashboard-card-icon">⌂</div>
+                    <p>Total Loan Outstanding</p>
+                    <h3>{formatMoney(summary.totalLoanOutstanding)}</h3>
+                    <span>Remaining loan balance</span>
+                </div>
+
+                <div className="dashboard-card income-card">
+                    <div className="dashboard-card-icon">◎</div>
+                    <p>Group Savings</p>
+                    <h3>{formatMoney(summary.currentMonthGroupSavings)}</h3>
+                    <span>Paid in {monthName}</span>
+                </div>
+
+            </div>
+
+            <div className="monthly-budget-section">
+
+                <div className="budget-heading">
+                    <div>
+                        <h3>Monthly Cash Flow</h3>
+                        <p>All money in and out during {monthName}</p>
+                    </div>
+                    <span>⇅</span>
+                </div>
+
+                <div className="cashflow-list">
+
+                    <div className="cashflow-row">
+                        <span>Opening Balance</span>
+                        <strong>{formatMoney(summary.openingBalance)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Income (Salary + Other)</span>
+                        <strong className="cashflow-in">+ {formatMoney(summary.currentMonthIncome)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Received from Money Lent</span>
+                        <strong className="cashflow-in">+ {formatMoney(cashFlow.lentReceived)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Money Borrowed</span>
+                        <strong className="cashflow-in">+ {formatMoney(cashFlow.moneyBorrowed)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Expenses</span>
+                        <strong className="cashflow-out">- {formatMoney(summary.currentMonthExpenses)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Money Lent</span>
+                        <strong className="cashflow-out">- {formatMoney(cashFlow.moneyLent)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Borrowed Money Repaid</span>
+                        <strong className="cashflow-out">- {formatMoney(cashFlow.borrowedRepaid)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Loan Installments</span>
+                        <strong className="cashflow-out">- {formatMoney(cashFlow.loanPayments)}</strong>
+                    </div>
+
+                    <div className="cashflow-row">
+                        <span>Group Savings Contributions</span>
+                        <strong className="cashflow-out">- {formatMoney(cashFlow.groupSavings)}</strong>
+                    </div>
+
+                    <div className="cashflow-row cashflow-total">
+                        <span>Net Cash Flow</span>
+                        <strong>{formatMoney(cashFlow.net)}</strong>
+                    </div>
+
+                    <div className="cashflow-row cashflow-total">
+                        <span>Closing Balance</span>
+                        <strong>{formatMoney(summary.closingBalance)}</strong>
+                    </div>
+
                 </div>
 
             </div>
@@ -300,12 +397,12 @@ function Dashboard() {
                         <div className="budget-amount-row">
                             <div>
                                 <p>Monthly Budget</p>
-                                <h2>₹{monthlyBudget.toLocaleString("en-IN")}</h2>
+                                <h2>{formatMoney(monthlyBudget)}</h2>
                             </div>
 
                             <div>
-                                <p>Spent This Month</p>
-                                <h2>₹{monthlyExpenses.toLocaleString("en-IN")}</h2>
+                                <p>Spent in {monthName}</p>
+                                <h2>{formatMoney(monthlyExpenses)}</h2>
                             </div>
                         </div>
 
@@ -329,7 +426,7 @@ function Dashboard() {
 
                             <div className="budget-remaining">
                                 <span>Remaining Budget</span>
-                                <strong>₹{remainingBudget.toLocaleString("en-IN")}</strong>
+                                <strong>{formatMoney(remainingBudget)}</strong>
                             </div>
 
                         ) : (
@@ -337,7 +434,7 @@ function Dashboard() {
                             <div className="budget-warning">
                                 <strong>Budget Exceeded!</strong>
                                 <p>
-                                    You spent ₹{Math.abs(remainingBudget).toLocaleString("en-IN")}
+                                    You spent {formatMoney(Math.abs(remainingBudget))}
                                     {" "}more than your monthly budget.
                                 </p>
                             </div>
@@ -355,23 +452,23 @@ function Dashboard() {
                 <div className="recent-heading">
                     <div>
                         <h3>Recent Expenses</h3>
-                        <p>Your latest spending activity</p>
+                        <p>Your spending in {monthName}</p>
                     </div>
 
                     <span>↗</span>
                 </div>
 
-                {expenses.length === 0 ? (
+                {recentExpenses.length === 0 ? (
 
                     <div className="empty-expenses">
                         <div className="empty-expense-icon">₹</div>
-                        <h4>No Expenses Yet</h4>
+                        <h4>No Expenses in {monthName}</h4>
                         <p>Your spending activity will appear here.</p>
                     </div>
 
                 ) : (
 
-                    expenses.map(function (expense) {
+                    recentExpenses.map(function (expense) {
 
                         return (
 
@@ -388,12 +485,12 @@ function Dashboard() {
                                     <h4>{expense.category}</h4>
                                     <p>{expense.description || "Expense"}</p>
                                     <span>
-                                        {new Date(expense.date).toLocaleDateString("en-IN")}
+                                        {formatDate(expense.date)}
                                     </span>
                                 </div>
 
                                 <h4 className="recent-expense-amount">
-                                    - ₹{Number(expense.amount).toLocaleString("en-IN")}
+                                    - {formatMoney(expense.amount)}
                                 </h4>
 
                             </div>

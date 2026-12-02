@@ -53,11 +53,15 @@ const loanSchema = new mongoose.Schema({
         date: {
             type: Date,
             required: true
+        },
+        description: {
+            type: String
         }
     }]
 
 }, {
-    timestamps: true
+    timestamps: true,
+    optimisticConcurrency: true
 });
 
 const Loan = mongoose.model("Loan", loanSchema);

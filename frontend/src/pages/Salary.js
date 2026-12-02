@@ -1,100 +1,95 @@
 
 import React, { useState, useEffect } from "react";
 import "../styles/Salary.css";
-import API_URL from "../api";
+import {
+    apiRequest,
+    getCurrentMonth,
+    isValidDate,
+    formatDate,
+    formatMonth,
+    formatMoney,
+    toDateString
+} from "../utils/helpers";
 
 function Salary() {
 
     const [salary, setSalary] = useState("");
     const [salaryDate, setSalaryDate] = useState("");
+    const [salaryMonth, setSalaryMonth] = useState("");
     const [salaryHistory, setSalaryHistory] = useState([]);
     const [message, setMessage] = useState("");
+    const [isError, setIsError] = useState(false);
+    const [saving, setSaving] = useState(false);
+
+    const currentMonth = getCurrentMonth();
 
     useEffect(function () {
         getSalaryHistory();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // CHECK VALID DATE
+    function showMessage(text, error) {
+        setMessage(text);
+        setIsError(error);
+    }
 
-    function isValidDate(value) {
+    // Salary month = selected month, otherwise the month of the credit date
+    function getSalaryMonth(item) {
 
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-            return false;
+        if (item.salaryMonth) {
+            return item.salaryMonth;
         }
 
-        const parts = value.split("-");
-
-        const year = Number(parts[0]);
-        const month = Number(parts[1]);
-        const day = Number(parts[2]);
-
-        if (year < 1000 || year > 9999) {
-            return false;
-        }
-
-        const date = new Date(year, month - 1, day);
-
-        if (
-            date.getFullYear() === year &&
-            date.getMonth() === month - 1 &&
-            date.getDate() === day
-        ) {
-            return true;
-        }
-
-        return false;
+        return toDateString(item.date).substring(0, 7);
     }
 
     // GET SALARY HISTORY
 
-    function getSalaryHistory() {
+    async function getSalaryHistory() {
 
-        const token = localStorage.getItem("userToken");
+        try {
 
-        fetch(API_URL + "/api/salary/all", {
-            method: "GET",
-            headers: {
-                "Authorization": "Bearer " + token
-            }
-        })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(function (data) {
+            const data = await apiRequest("/api/salary/all", "GET");
 
-            if (data.salaries) {
-                setSalaryHistory(data.salaries);
-            }
+            setSalaryHistory(data.salaries || []);
 
-        })
-        .catch(function () {
-            setMessage("Unable to load salary history");
-        });
+        } catch (err) {
+
+            showMessage("Unable to load salary history", true);
+
+        }
 
     }
 
     // ADD SALARY
 
-    function handleSubmit(e) {
+    async function handleSubmit(e) {
 
         e.preventDefault();
 
+        if (saving) {
+            return;
+        }
+
         if (salary === "" || salaryDate === "") {
-            setMessage("Please enter salary amount and date");
+            showMessage("Please enter salary amount and date", true);
             return;
         }
 
         if (Number(salary) <= 0) {
-            setMessage("Please enter a valid salary amount");
+            showMessage("Please enter a valid salary amount", true);
             return;
         }
 
         if (!isValidDate(salaryDate)) {
-            setMessage("Please select a valid salary date");
+            showMessage("Please select a valid salary date", true);
             return;
         }
 
-        const token = localStorage.getItem("userToken");
+        if (salaryMonth !== "" && !/^\d{4}-\d{2}$/.test(salaryMonth)) {
+            showMessage("Please select a valid salary month", true);
+            return;
+        }
 
         const salaryData = {
             amount: Number(salary),
@@ -102,47 +97,69 @@ function Salary() {
             description: "Monthly Salary"
         };
 
-        fetch(API_URL + "/api/salary/add", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + token
-            },
-            body: JSON.stringify(salaryData)
-        })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(function (data) {
+        if (salaryMonth !== "") {
+            salaryData.salaryMonth = salaryMonth;
+        }
 
-            if (data.salary) {
+        try {
 
-                setSalaryHistory([...salaryHistory, data.salary]);
+            setSaving(true);
 
-                setSalary("");
-                setSalaryDate("");
-                setMessage("Salary added successfully");
+            const data = await apiRequest("/api/salary/add", "POST", salaryData);
 
-            } else {
+            setSalaryHistory(function (previous) {
+                return [data.salary, ...previous];
+            });
 
-                setMessage(data.message);
+            setSalary("");
+            setSalaryDate("");
+            setSalaryMonth("");
+            showMessage("Salary added successfully", false);
 
-            }
+        } catch (err) {
 
-        })
-        .catch(function () {
-            setMessage("Unable to save salary");
-        });
+            showMessage(err.message || "Unable to save salary", true);
+
+        } finally {
+
+            setSaving(false);
+
+        }
 
     }
 
-    // TOTAL SALARY
+    // TOTALS
 
     let totalSalary = 0;
+    let currentMonthSalary = 0;
 
     salaryHistory.forEach(function (item) {
+
         totalSalary = totalSalary + Number(item.amount);
+
+        if (getSalaryMonth(item) === currentMonth) {
+            currentMonthSalary = currentMonthSalary + Number(item.amount);
+        }
+
     });
+
+    const sortedHistory = salaryHistory.slice().sort(function (a, b) {
+
+        const monthA = getSalaryMonth(a);
+        const monthB = getSalaryMonth(b);
+
+        if (monthA !== monthB) {
+            return monthA < monthB ? 1 : -1;
+        }
+
+        return new Date(b.date) - new Date(a.date);
+    });
+
+    let previewMonth = salaryMonth;
+
+    if (previewMonth === "" && isValidDate(salaryDate)) {
+        previewMonth = salaryDate.substring(0, 7);
+    }
 
     return (
 
@@ -156,11 +173,11 @@ function Salary() {
 
             <div className="salary-card">
 
-                <p>Total Salary Received</p>
+                <p>{formatMonth(currentMonth)} Salary</p>
 
-                <h2>₹{totalSalary.toLocaleString("en-IN")}</h2>
+                <h2>{formatMoney(currentMonthSalary)}</h2>
 
-                <span>Your total salary records</span>
+                <span>Total salary received (all months): {formatMoney(totalSalary)}</span>
 
             </div>
 
@@ -193,7 +210,7 @@ function Salary() {
 
                         <input
                             type="date"
-                            min="1000-01-01"
+                            min="1900-01-01"
                             max="9999-12-31"
                             value={salaryDate}
                             onChange={function (e) {
@@ -204,12 +221,34 @@ function Salary() {
 
                     </div>
 
-                    <button type="submit" className="salary-submit">
-                        Save Salary
+                    <div className="salary-input-group">
+
+                        <label>Salary Month (optional)</label>
+
+                        <input
+                            type="month"
+                            max="9999-12"
+                            value={salaryMonth}
+                            onChange={function (e) {
+                                setSalaryMonth(e.target.value);
+                                setMessage("");
+                            }}
+                        />
+
+                        <small className="salary-help">
+                            {previewMonth !== ""
+                                ? "This salary will be counted in " + formatMonth(previewMonth) + "."
+                                : "Leave empty to use the month of the received date. Example: November salary credited on 30 October - select November."}
+                        </small>
+
+                    </div>
+
+                    <button type="submit" className="salary-submit" disabled={saving}>
+                        {saving ? "Saving..." : "Save Salary"}
                     </button>
 
                     {message !== "" && (
-                        <p>{message}</p>
+                        <p className={isError ? "salary-message-error" : "salary-message-success"}>{message}</p>
                     )}
 
                 </form>
@@ -220,7 +259,7 @@ function Salary() {
 
                 <h3>Salary History</h3>
 
-                {salaryHistory.length === 0 ? (
+                {sortedHistory.length === 0 ? (
 
                     <p className="no-salary">
                         No salary records added yet
@@ -228,19 +267,19 @@ function Salary() {
 
                 ) : (
 
-                    salaryHistory.map(function (item) {
+                    sortedHistory.map(function (item) {
 
                         return (
 
                             <div className="salary-history-item" key={item._id}>
 
                                 <div>
-                                    <h4>Monthly Salary</h4>
-                                    <p>{item.date.substring(0, 10)}</p>
+                                    <h4>{formatMonth(getSalaryMonth(item))} Salary</h4>
+                                    <p>Received on {formatDate(item.date)}</p>
                                 </div>
 
                                 <h4 className="salary-amount">
-                                    + ₹{Number(item.amount).toLocaleString("en-IN")}
+                                    + {formatMoney(item.amount)}
                                 </h4>
 
                             </div>

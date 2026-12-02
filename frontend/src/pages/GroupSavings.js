@@ -1,6 +1,14 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import "../styles/GroupSavings.css";
+import {
+    apiRequest,
+    getTodayDate,
+    isValidDate,
+    formatDate,
+    formatMoney,
+    refreshNotifications
+} from "../utils/helpers";
 
 function GroupSavings(props) {
 
@@ -10,61 +18,76 @@ function GroupSavings(props) {
     const [totalPayments, setTotalPayments] = useState("");
     const [startDate, setStartDate] = useState("");
     const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+
+    // Actual payment date selected for each group: { groupId: "YYYY-MM-DD" }
+    const [paymentDates, setPaymentDates] = useState({});
+    const [cardMessages, setCardMessages] = useState({});
+
+    // Editing an existing payment date
+    const [editPaymentId, setEditPaymentId] = useState("");
+    const [editDate, setEditDate] = useState("");
 
     const groupSavings = props.groupSavings || [];
+    const todayDate = getTodayDate();
+
+    useEffect(function () {
+        loadGroups();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     function getGroupId(group) {
         return group._id || group.id;
     }
 
-    function getPayments(group) {
-        if (group.payments) {
-            return group.payments;
+    async function loadGroups() {
+
+        try {
+
+            setLoading(true);
+
+            const data = await apiRequest("/api/group-savings/all", "GET");
+
+            props.setGroupSavings(data.groupSavings || []);
+            setError("");
+
+        } catch (err) {
+
+            setError(err.message || "Unable to load savings groups");
+
+        } finally {
+
+            setLoading(false);
+
         }
 
-        return [];
     }
 
-    function formatDate(date) {
+    function setCardMessage(groupId, text, isError) {
 
-        let year = date.getFullYear();
-        let month = String(date.getMonth() + 1).padStart(2, "0");
-        let day = String(date.getDate()).padStart(2, "0");
+        setCardMessages(function (previous) {
+            return {
+                ...previous,
+                [groupId]: { text: text, isError: isError }
+            };
+        });
 
-        return year + "-" + month + "-" + day;
     }
 
-    function isValidDate(value) {
+    // CREATE GROUP
 
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-            return false;
-        }
-
-        let parts = value.split("-");
-        let year = Number(parts[0]);
-        let month = Number(parts[1]);
-        let day = Number(parts[2]);
-
-        if (year < 1000 || year > 9999) {
-            return false;
-        }
-
-        let date = new Date(year, month - 1, day);
-
-        if (
-            date.getFullYear() !== year ||
-            date.getMonth() !== month - 1 ||
-            date.getDate() !== day
-        ) {
-            return false;
-        }
-
-        return true;
-    }
-
-    function addGroup(event) {
+    async function addGroup(event) {
 
         event.preventDefault();
+
+        if (saving) {
+            return;
+        }
+
+        setSuccess("");
 
         if (
             groupName.trim() === "" ||
@@ -76,7 +99,7 @@ function GroupSavings(props) {
             return;
         }
 
-        if (Number(amount) <= 0 || Number(totalPayments) <= 0) {
+        if (Number(amount) <= 0 || Number(totalPayments) <= 0 || !Number.isInteger(Number(totalPayments))) {
             setError("Enter valid amount and total payments");
             return;
         }
@@ -86,130 +109,188 @@ function GroupSavings(props) {
             return;
         }
 
-        const newGroup = {
-            id: Date.now(),
-            name: groupName,
-            amount: Number(amount),
-            frequency: frequency,
-            totalPayments: Number(totalPayments),
-            paidPayments: 0,
-            startDate: startDate,
-            nextDueDate: startDate,
-            payments: []
-        };
+        try {
 
-        props.setGroupSavings([
-            ...groupSavings,
-            newGroup
-        ]);
+            setSaving(true);
 
-        setGroupName("");
-        setAmount("");
-        setFrequency("Weekly");
-        setTotalPayments("");
-        setStartDate("");
-        setError("");
-    }
+            await apiRequest("/api/group-savings/add", "POST", {
+                groupName: groupName.trim(),
+                paymentAmount: Number(amount),
+                totalAmount: Number(amount) * Number(totalPayments),
+                frequency: frequency,
+                totalPayments: Number(totalPayments),
+                startDate: startDate,
+                nextPaymentDate: startDate
+            });
 
-    function getNextDate(date, type) {
+            await loadGroups();
 
-        let parts = date.split("-");
-        let year = Number(parts[0]);
-        let month = Number(parts[1]) - 1;
-        let day = Number(parts[2]);
+            setGroupName("");
+            setAmount("");
+            setFrequency("Weekly");
+            setTotalPayments("");
+            setStartDate("");
+            setError("");
+            setSuccess("Savings group created successfully");
+            refreshNotifications();
 
-        let nextDate = new Date(year, month, day);
+        } catch (err) {
 
-        if (type === "Weekly") {
+            setError(err.message);
 
-            nextDate.setDate(nextDate.getDate() + 7);
+        } finally {
 
-        } else {
-
-            let nextMonth = month + 1;
-            let nextYear = year;
-
-            if (nextMonth > 11) {
-                nextMonth = 0;
-                nextYear = nextYear + 1;
-            }
-
-            let lastDay = new Date(nextYear, nextMonth + 1, 0).getDate();
-
-            if (day > lastDay) {
-                day = lastDay;
-            }
-
-            nextDate = new Date(nextYear, nextMonth, day);
+            setSaving(false);
 
         }
 
-        return formatDate(nextDate);
     }
 
-    function markAsPaid(id) {
+    // MARK AS PAID WITH THE ACTUAL PAYMENT DATE
 
-        let updatedGroups = [];
+    async function markAsPaid(group) {
 
-        groupSavings.forEach(function (group) {
+        const groupId = getGroupId(group);
+        const paidDate = paymentDates[groupId] || "";
 
-            if (getGroupId(group) === id) {
+        if (saving) {
+            return;
+        }
 
-                if (group.paidPayments < group.totalPayments) {
+        if (paidDate === "" || !isValidDate(paidDate)) {
+            setCardMessage(groupId, "Please select the actual payment date", true);
+            return;
+        }
 
-                    let payment = {
-                        id: Date.now(),
-                        amount: Number(group.amount),
-                        date: formatDate(new Date())
-                    };
+        if (paidDate > todayDate) {
+            setCardMessage(groupId, "Payment date cannot be a future date", true);
+            return;
+        }
 
-                    let updatedGroup = {
-                        ...group,
-                        paidPayments: Number(group.paidPayments) + 1,
-                        nextDueDate: getNextDate(
-                            group.nextDueDate,
-                            group.frequency
-                        ),
-                        payments: [
-                            ...getPayments(group),
-                            payment
-                        ]
-                    };
+        try {
 
-                    updatedGroups.push(updatedGroup);
+            setSaving(true);
 
-                } else {
+            await apiRequest("/api/group-savings/payment/add", "POST", {
+                groupSavingsId: groupId,
+                amount: Number(group.paymentAmount),
+                paymentDate: paidDate
+            });
 
-                    updatedGroups.push(group);
+            setPaymentDates(function (previous) {
+                const updated = { ...previous };
+                delete updated[groupId];
+                return updated;
+            });
 
-                }
+            await loadGroups();
 
-            } else {
+            setCardMessage(groupId, "Payment of " + formatDate(paidDate) + " recorded", false);
+            refreshNotifications();
 
-                updatedGroups.push(group);
+        } catch (err) {
 
-            }
+            setCardMessage(groupId, err.message, true);
 
-        });
+        } finally {
 
-        props.setGroupSavings(updatedGroups);
-        setError("");
+            setSaving(false);
+
+        }
+
     }
 
-    function deleteGroup(id) {
+    // EDIT PAYMENT DATE
 
-        let updatedGroups = [];
+    function startEdit(payment) {
 
-        groupSavings.forEach(function (group) {
+        setEditPaymentId(payment._id);
+        setEditDate(String(payment.paymentDate).substring(0, 10));
 
-            if (getGroupId(group) !== id) {
-                updatedGroups.push(group);
-            }
+    }
 
-        });
+    function cancelEdit() {
 
-        props.setGroupSavings(updatedGroups);
-        setError("");
+        setEditPaymentId("");
+        setEditDate("");
+
+    }
+
+    async function saveEdit(groupId) {
+
+        if (saving) {
+            return;
+        }
+
+        if (!isValidDate(editDate)) {
+            setCardMessage(groupId, "Please select a valid payment date", true);
+            return;
+        }
+
+        if (editDate > todayDate) {
+            setCardMessage(groupId, "Payment date cannot be a future date", true);
+            return;
+        }
+
+        try {
+
+            setSaving(true);
+
+            await apiRequest("/api/group-savings/payment/edit/" + editPaymentId, "PUT", {
+                paymentDate: editDate
+            });
+
+            await loadGroups();
+
+            cancelEdit();
+            setCardMessage(groupId, "Payment date updated", false);
+
+        } catch (err) {
+
+            setCardMessage(groupId, err.message, true);
+
+        } finally {
+
+            setSaving(false);
+
+        }
+
+    }
+
+    // DELETE GROUP
+
+    async function deleteGroup(id) {
+
+        if (!window.confirm("Delete this savings group and its payment history?")) {
+            return;
+        }
+
+        try {
+
+            await apiRequest("/api/group-savings/delete/" + id, "DELETE");
+
+            props.setGroupSavings(function (previous) {
+
+                const updated = [];
+
+                previous.forEach(function (group) {
+                    if (getGroupId(group) !== id) {
+                        updated.push(group);
+                    }
+                });
+
+                return updated;
+            });
+
+            setSuccess("Savings group deleted");
+            refreshNotifications();
+
+        } catch (err) {
+
+            setError(err.message);
+
+        }
+
     }
 
     return (
@@ -299,7 +380,7 @@ function GroupSavings(props) {
 
                             <input
                                 type="date"
-                                min="1000-01-01"
+                                min="1900-01-01"
                                 max="9999-12-31"
                                 value={startDate}
                                 onChange={(e) => {
@@ -313,11 +394,15 @@ function GroupSavings(props) {
                     </div>
 
                     {error !== "" && (
-                        <p className="loan-error">{error}</p>
+                        <p className="loan-error group-error">{error}</p>
                     )}
 
-                    <button type="submit" className="group-add-button">
-                        + Create Group
+                    {success !== "" && (
+                        <p className="group-success">{success}</p>
+                    )}
+
+                    <button type="submit" className="group-add-button" disabled={saving}>
+                        {saving ? "Please wait..." : "+ Create Group"}
                     </button>
 
                 </form>
@@ -334,7 +419,13 @@ function GroupSavings(props) {
 
                 </div>
 
-                {groupSavings.length === 0 ? (
+                {loading ? (
+
+                    <div className="group-empty">
+                        <p>Loading savings groups...</p>
+                    </div>
+
+                ) : groupSavings.length === 0 ? (
 
                     <div className="group-empty">
 
@@ -352,25 +443,21 @@ function GroupSavings(props) {
 
                         {groupSavings.map(function (group) {
 
-                            let remainingPayments =
-                                Number(group.totalPayments) - Number(group.paidPayments || 0);
-
-                            let totalPaid =
-                                Number(group.amount) * Number(group.paidPayments || 0);
-
-                            let remainingAmount =
-                                Number(group.amount) * remainingPayments;
+                            const groupId = getGroupId(group);
+                            const paymentAmount = Number(group.paymentAmount || 0);
+                            const paidPayments = Number(group.paidPayments || 0);
+                            const remainingPayments = Number(group.remainingPayments || 0);
+                            const totalPaid = paymentAmount * paidPayments;
+                            const remainingAmount = paymentAmount * remainingPayments;
 
                             let progress = 0;
 
                             if (Number(group.totalPayments) > 0) {
-                                progress =
-                                    (Number(group.paidPayments || 0) /
-                                        Number(group.totalPayments)) * 100;
+                                progress = (paidPayments / Number(group.totalPayments)) * 100;
                             }
 
-                            const groupId = getGroupId(group);
-                            const payments = getPayments(group);
+                            const payments = group.payments || [];
+                            const cardMessage = cardMessages[groupId];
 
                             return (
 
@@ -379,7 +466,7 @@ function GroupSavings(props) {
                                     <div className="group-card-top">
 
                                         <div>
-                                            <h3>{group.name}</h3>
+                                            <h3>{group.groupName}</h3>
 
                                             <span className="group-frequency">
                                                 {group.frequency} Savings
@@ -397,7 +484,7 @@ function GroupSavings(props) {
                                     </div>
 
                                     <div className="group-amount">
-                                        ₹{Number(group.amount).toLocaleString("en-IN")}
+                                        {formatMoney(paymentAmount)}
 
                                         <span>
                                             / {group.frequency === "Weekly" ? "week" : "month"}
@@ -425,7 +512,7 @@ function GroupSavings(props) {
 
                                         <div>
                                             <span>Paid</span>
-                                            <strong>{group.paidPayments || 0}</strong>
+                                            <strong>{paidPayments}</strong>
                                         </div>
 
                                         <div>
@@ -446,7 +533,7 @@ function GroupSavings(props) {
                                             <span>Total Paid</span>
 
                                             <strong>
-                                                ₹{totalPaid.toLocaleString("en-IN")}
+                                                {formatMoney(totalPaid)}
                                             </strong>
                                         </div>
 
@@ -454,7 +541,7 @@ function GroupSavings(props) {
                                             <span>Remaining Amount</span>
 
                                             <strong>
-                                                ₹{remainingAmount.toLocaleString("en-IN")}
+                                                {formatMoney(remainingAmount)}
                                             </strong>
                                         </div>
 
@@ -466,12 +553,39 @@ function GroupSavings(props) {
 
                                             <p>Next Payment Date</p>
 
-                                            <h4>{group.nextDueDate}</h4>
+                                            <h4>{formatDate(group.nextPaymentDate)}</h4>
+
+                                            <div className="group-input group-paid-date">
+
+                                                <label>Actual Payment Date</label>
+
+                                                <input
+                                                    type="date"
+                                                    min="1900-01-01"
+                                                    max={todayDate}
+                                                    value={paymentDates[groupId] || ""}
+                                                    onChange={function (e) {
+
+                                                        const value = e.target.value;
+
+                                                        setPaymentDates(function (previous) {
+                                                            return {
+                                                                ...previous,
+                                                                [groupId]: value
+                                                            };
+                                                        });
+
+                                                        setCardMessage(groupId, "", false);
+                                                    }}
+                                                />
+
+                                            </div>
 
                                             <button
                                                 type="button"
                                                 className="group-paid-button"
-                                                onClick={() => markAsPaid(groupId)}
+                                                disabled={saving}
+                                                onClick={() => markAsPaid(group)}
                                             >
                                                 Mark as Paid
                                             </button>
@@ -486,6 +600,12 @@ function GroupSavings(props) {
 
                                     )}
 
+                                    {cardMessage && cardMessage.text !== "" && (
+                                        <p className={cardMessage.isError ? "loan-error group-error" : "group-success"}>
+                                            {cardMessage.text}
+                                        </p>
+                                    )}
+
                                     <div className="group-history">
 
                                         <h4>Payment History</h4>
@@ -498,7 +618,44 @@ function GroupSavings(props) {
 
                                             payments.map(function (payment) {
 
-                                                const paymentId = payment._id || payment.id;
+                                                const paymentId = payment._id;
+
+                                                if (editPaymentId === paymentId) {
+
+                                                    return (
+
+                                                        <div className="group-payment-row group-payment-edit" key={paymentId}>
+
+                                                            <input
+                                                                type="date"
+                                                                min="1900-01-01"
+                                                                max={todayDate}
+                                                                value={editDate}
+                                                                onChange={(e) => setEditDate(e.target.value)}
+                                                            />
+
+                                                            <button
+                                                                type="button"
+                                                                className="group-edit-save"
+                                                                disabled={saving}
+                                                                onClick={() => saveEdit(groupId)}
+                                                            >
+                                                                Save
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="group-edit-cancel"
+                                                                onClick={cancelEdit}
+                                                            >
+                                                                Cancel
+                                                            </button>
+
+                                                        </div>
+
+                                                    );
+
+                                                }
 
                                                 return (
 
@@ -507,15 +664,30 @@ function GroupSavings(props) {
                                                         key={paymentId}
                                                     >
 
-                                                        <span>{payment.date}</span>
+                                                        <span>
+                                                            {formatDate(payment.paymentDate)}
+                                                            {payment.dueDate && (
+                                                                <small className="group-due-note">
+                                                                    For due date {formatDate(payment.dueDate)}
+                                                                </small>
+                                                            )}
+                                                        </span>
 
                                                         <strong>
-                                                            ₹{Number(payment.amount).toLocaleString("en-IN")}
+                                                            {formatMoney(payment.amount)}
                                                         </strong>
 
                                                         <span className="group-paid-status">
                                                             Paid
                                                         </span>
+
+                                                        <button
+                                                            type="button"
+                                                            className="group-edit-link"
+                                                            onClick={() => startEdit(payment)}
+                                                        >
+                                                            Edit Date
+                                                        </button>
 
                                                     </div>
 

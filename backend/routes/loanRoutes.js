@@ -1,11 +1,48 @@
-
 const express = require("express");
+const mongoose = require("mongoose");
 const Loan = require("../models/Loan");
 const Notification = require("../models/Notification");
 const auth = require("../middlewaree/auth");
 const { processLoanRemindersForLoan } = require("../services/loanReminderService");
+const { afterFinanceChange } = require("../services/financeService");
+const {
+    normalizeDateInput,
+    validatePaymentDate,
+    getKolkataDateString,
+    roundMoney
+} = require("../services/dateHelpers");
 
 const router = express.Router();
+
+// Money Lent and Money Borrowed between people.
+// (Formal bank loans are handled in formalLoanRoutes.js)
+
+function sendServerError(res, error) {
+
+    if (error instanceof mongoose.Error.VersionError) {
+        return res.status(409).json({
+            message: "This record was just updated. Please refresh and try again."
+        });
+    }
+
+    return res.status(500).json({
+        message: "Server error",
+        error: error.message
+    });
+}
+
+async function refreshReminders(loan) {
+
+    if (loan.status === "Completed") {
+        return;
+    }
+
+    try {
+        await processLoanRemindersForLoan(loan);
+    } catch (reminderErr) {
+        console.error("Loan reminder check error:", reminderErr.message);
+    }
+}
 
 // ADD LOAN API
 
@@ -13,14 +50,14 @@ router.post("/add", auth, async function (req, res) {
 
     try {
 
-        const personName = req.body.personName;
-        const amount = req.body.amount;
+        const personName = typeof req.body.personName === "string" ? req.body.personName.trim() : "";
+        const amount = Number(req.body.amount);
         const loanType = req.body.loanType;
         const date = req.body.date;
         const dueDate = req.body.dueDate;
         const description = req.body.description;
 
-        if (!personName || !amount || !loanType || !date) {
+        if (!personName || !req.body.amount || !loanType || !date) {
 
             return res.status(400).json({
                 message: "All required fields must be filled"
@@ -36,6 +73,46 @@ router.post("/add", auth, async function (req, res) {
 
         }
 
+        if (!Number.isFinite(amount) || amount <= 0) {
+
+            return res.status(400).json({
+                message: "Enter a valid amount"
+            });
+
+        }
+
+        const loanDay = normalizeDateInput(date);
+
+        if (!loanDay) {
+
+            return res.status(400).json({
+                message: "Please select a valid date"
+            });
+
+        }
+
+        if (dueDate) {
+
+            const dueDay = normalizeDateInput(dueDate);
+
+            if (!dueDay) {
+
+                return res.status(400).json({
+                    message: "Please select a valid due date"
+                });
+
+            }
+
+            if (dueDay < loanDay) {
+
+                return res.status(400).json({
+                    message: "Due date cannot be before the " + (loanType === "Lent" ? "lent" : "borrowed") + " date"
+                });
+
+            }
+
+        }
+
         const loan = new Loan({
 
             userId: req.userId,
@@ -43,18 +120,16 @@ router.post("/add", auth, async function (req, res) {
             amount: amount,
             loanType: loanType,
             date: date,
-            dueDate: dueDate,
+            dueDate: dueDate || undefined,
             description: description
 
         });
 
         await loan.save();
 
-        try {
-            await processLoanRemindersForLoan(loan);
-        } catch (reminderErr) {
-            console.error("Loan reminder check error on add:", reminderErr.message);
-        }
+        await refreshReminders(loan);
+
+        afterFinanceChange(req.userId, [loan.date]);
 
         res.status(201).json({
             message: "Loan added successfully",
@@ -63,10 +138,7 @@ router.post("/add", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -80,7 +152,7 @@ router.get("/all", auth, async function (req, res) {
 
         const loans = await Loan.find({
             userId: req.userId
-        });
+        }).sort({ date: -1 });
 
         res.status(200).json({
             message: "Loan details fetched successfully",
@@ -89,10 +161,7 @@ router.get("/all", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -107,7 +176,7 @@ router.get("/lent", auth, async function (req, res) {
         const loans = await Loan.find({
             userId: req.userId,
             loanType: "Lent"
-        });
+        }).sort({ date: -1 });
 
         res.status(200).json({
             message: "Lent loan details fetched successfully",
@@ -116,10 +185,7 @@ router.get("/lent", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -134,7 +200,7 @@ router.get("/borrowed", auth, async function (req, res) {
         const loans = await Loan.find({
             userId: req.userId,
             loanType: "Borrowed"
-        });
+        }).sort({ date: -1 });
 
         res.status(200).json({
             message: "Borrowed loan details fetched successfully",
@@ -143,10 +209,7 @@ router.get("/borrowed", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -171,12 +234,32 @@ router.put("/update/:id", auth, async function (req, res) {
 
         }
 
+        const oldDate = loan.date;
+
         if (req.body.personName !== undefined) {
-            loan.personName = req.body.personName;
+
+            if (String(req.body.personName).trim() === "") {
+                return res.status(400).json({ message: "Person name is required" });
+            }
+
+            loan.personName = String(req.body.personName).trim();
         }
 
         if (req.body.amount !== undefined) {
-            loan.amount = req.body.amount;
+
+            const newAmount = Number(req.body.amount);
+
+            if (!Number.isFinite(newAmount) || newAmount <= 0) {
+                return res.status(400).json({ message: "Enter a valid amount" });
+            }
+
+            if (newAmount < Number(loan.paidAmount || 0)) {
+                return res.status(400).json({
+                    message: "Amount cannot be less than the amount already repaid"
+                });
+            }
+
+            loan.amount = newAmount;
         }
 
         if (req.body.loanType !== undefined) {
@@ -198,7 +281,7 @@ router.put("/update/:id", auth, async function (req, res) {
         }
 
         if (req.body.dueDate !== undefined) {
-            loan.dueDate = req.body.dueDate;
+            loan.dueDate = req.body.dueDate || undefined;
         }
 
         if (req.body.description !== undefined) {
@@ -219,15 +302,15 @@ router.put("/update/:id", auth, async function (req, res) {
 
         }
 
+        if (req.body.amount !== undefined) {
+            recalculateLoan(loan);
+        }
+
         await loan.save();
 
-        if (loan.status !== "Completed") {
-            try {
-                await processLoanRemindersForLoan(loan);
-            } catch (reminderErr) {
-                console.error("Loan reminder check error on update:", reminderErr.message);
-            }
-        }
+        await refreshReminders(loan);
+
+        afterFinanceChange(req.userId, [oldDate, loan.date]);
 
         res.status(200).json({
             message: "Loan updated successfully",
@@ -236,10 +319,7 @@ router.put("/update/:id", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -264,7 +344,16 @@ router.delete("/delete/:id", auth, async function (req, res) {
 
         }
 
-        await Notification.deleteMany({ loanId: loan._id });
+        await Notification.deleteMany({ loanId: loan._id, userId: req.userId });
+        await Notification.deleteMany({ sourceId: String(loan._id), userId: req.userId });
+
+        const dates = [loan.date];
+
+        (loan.paymentHistory || []).forEach(function (payment) {
+            dates.push(payment.date);
+        });
+
+        afterFinanceChange(req.userId, dates);
 
         res.status(200).json({
             message: "Loan deleted successfully"
@@ -272,10 +361,7 @@ router.delete("/delete/:id", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -285,20 +371,20 @@ router.delete("/delete/:id", auth, async function (req, res) {
 
 function isValidRepayment(loan, amount, date) {
 
-    if (!amount || Number(amount) <= 0 || !date) {
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0 || !date) {
         return "Enter a valid repayment amount and date";
     }
 
-    const paymentDate = new Date(date);
+    const checked = validatePaymentDate(date);
 
-    if (isNaN(paymentDate.getTime())) {
-        return "Invalid repayment date";
+    if (checked.error) {
+        return checked.error;
     }
 
-    const loanDay = new Date(loan.date).toISOString().substring(0, 10);
+    const loanDay = getKolkataDateString(loan.date);
 
-    if (paymentDate.toISOString().substring(0, 10) < loanDay) {
-        return "Repayment date cannot be before loan date";
+    if (checked.dateString < loanDay) {
+        return "Repayment date cannot be before the " + (loan.loanType === "Lent" ? "lent" : "borrowed") + " date";
     }
 
     return null;
@@ -312,7 +398,7 @@ function recalculateLoan(loan) {
         totalPaid = totalPaid + Number(payment.amount);
     });
 
-    loan.paidAmount = totalPaid;
+    loan.paidAmount = roundMoney(totalPaid);
     loan.status = totalPaid >= Number(loan.amount) ? "Completed" : "Pending";
 }
 
@@ -347,18 +433,33 @@ router.post("/payment/:id", auth, async function (req, res) {
             return res.status(400).json({ message: validationError });
         }
 
-        const remaining = Number(loan.amount) - Number(loan.paidAmount || 0);
+        const remaining = roundMoney(Number(loan.amount) - Number(loan.paidAmount || 0));
 
-        if (amount > remaining) {
+        if (remaining <= 0) {
             return res.status(400).json({
-                message: "Repayment cannot be more than the remaining amount"
+                message: "This amount is already fully settled"
             });
         }
 
-        loan.paymentHistory.push({ amount: amount, date: req.body.date });
+        if (amount > remaining) {
+            return res.status(400).json({
+                message: "Repayment cannot be more than the pending amount (₹" + remaining + ")"
+            });
+        }
+
+        loan.paymentHistory.push({
+            amount: amount,
+            date: normalizeDateInput(req.body.date),
+            description: req.body.description || ""
+        });
+
         recalculateLoan(loan);
 
         await loan.save();
+
+        await refreshReminders(loan);
+
+        afterFinanceChange(req.userId, [req.body.date]);
 
         res.status(200).json({
             message: "Repayment added successfully",
@@ -367,10 +468,7 @@ router.post("/payment/:id", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -400,17 +498,28 @@ router.put("/payment/:id/:paymentId", auth, async function (req, res) {
 
         const otherPayments = Number(loan.paidAmount || 0) - Number(payment.amount);
 
-        if (otherPayments + amount > Number(loan.amount)) {
+        if (roundMoney(otherPayments + amount) > Number(loan.amount)) {
             return res.status(400).json({
                 message: "Total repayments cannot be more than the loan amount"
             });
         }
 
+        const oldDate = payment.date;
+
         payment.amount = amount;
-        payment.date = req.body.date;
+        payment.date = normalizeDateInput(req.body.date);
+
+        if (req.body.description !== undefined) {
+            payment.description = req.body.description;
+        }
+
         recalculateLoan(loan);
 
         await loan.save();
+
+        await refreshReminders(loan);
+
+        afterFinanceChange(req.userId, [oldDate, payment.date]);
 
         res.status(200).json({
             message: "Repayment updated successfully",
@@ -419,10 +528,7 @@ router.put("/payment/:id/:paymentId", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 
@@ -443,10 +549,16 @@ router.delete("/payment/:id/:paymentId", auth, async function (req, res) {
             return res.status(404).json({ message: "Payment not found" });
         }
 
+        const oldDate = payment.date;
+
         payment.deleteOne();
         recalculateLoan(loan);
 
         await loan.save();
+
+        await refreshReminders(loan);
+
+        afterFinanceChange(req.userId, [oldDate]);
 
         res.status(200).json({
             message: "Repayment deleted successfully",
@@ -455,10 +567,7 @@ router.delete("/payment/:id/:paymentId", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Server error",
-            error: error.message
-        });
+        sendServerError(res, error);
 
     }
 

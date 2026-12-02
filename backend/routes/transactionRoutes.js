@@ -1,142 +1,116 @@
-
 const express = require("express");
 
-const Salary = require("../models/Salary");
-const Expense = require("../models/Expense");
-const OtherIncome = require("../models/OtherIncome");
-const Savings = require("../models/Savings");
-const Loan = require("../models/Loan");
-
 const auth = require("../middlewaree/auth");
+const { buildLedger } = require("../services/financeService");
+const { isValidMonthString } = require("../services/dateHelpers");
 
 const router = express.Router();
 
+// All transactions come from the shared ledger, so every record
+// (including loan repayments, installments and group savings
+// contributions) appears exactly once with its actual date.
 
-// Get All Transactions
+// Which ledger buckets belong to each filter
+const FILTERS = {
+    All: null,
+    Income: ["salary", "otherIncome"],
+    Expense: ["expense"],
+    Savings: ["savings", "groupSavings"],
+    Lent: ["lent", "lentReceived"],
+    Borrowed: ["borrowed", "borrowedRepaid"],
+    Loans: ["lent", "lentReceived", "borrowed", "borrowedRepaid", "loanPayment"],
+    "Loan Payment": ["loanPayment"],
+    "Group Savings": ["groupSavings"]
+};
+
+function toTransaction(entry) {
+    return {
+        id: entry.recordId,
+        entryId: entry.id,
+        title: entry.title,
+        category: entry.category,
+        type: entry.type,
+        amount: entry.amount,
+        date: entry.date,
+        month: entry.month,
+        description: entry.description,
+        direction: entry.direction
+    };
+}
+
+// Returns ledger entries, newest first, optionally only for one month
+async function getTransactions(userId, month) {
+
+    const entries = await buildLedger(userId);
+    const transactions = [];
+
+    entries.forEach(function (entry) {
+        if (!month || entry.month === month) {
+            transactions.push(entry);
+        }
+    });
+
+    transactions.reverse();
+
+    return transactions;
+}
+
+function checkMonth(req, res) {
+
+    const month = req.query.month;
+
+    if (month && month !== "All" && !isValidMonthString(month)) {
+        res.status(400).json({ message: "Invalid month format. Use YYYY-MM" });
+        return false;
+    }
+
+    return true;
+}
+
+function getMonthQuery(req) {
+
+    if (!req.query.month || req.query.month === "All") {
+        return null;
+    }
+
+    return req.query.month;
+}
+
+function calculateTotals(list) {
+
+    let moneyIn = 0;
+    let moneyOut = 0;
+
+    list.forEach(function (item) {
+        if (item.direction === "in") {
+            moneyIn = moneyIn + item.amount;
+        } else {
+            moneyOut = moneyOut + item.amount;
+        }
+    });
+
+    return { moneyIn: moneyIn, moneyOut: moneyOut };
+}
+
+
+// Get All Transactions (optional ?month=YYYY-MM)
 
 router.get("/all", auth, async function (req, res) {
 
     try {
 
-        const salary = await Salary.find({
-            userId: req.userId
-        });
+        if (!checkMonth(req, res)) {
+            return;
+        }
 
-        const expenses = await Expense.find({
-            userId: req.userId
-        });
-
-        const otherIncome = await OtherIncome.find({
-            userId: req.userId
-        });
-
-        const savings = await Savings.find({
-            userId: req.userId
-        });
-
-        const loans = await Loan.find({
-            userId: req.userId
-        });
-
-
-        const transactions = [];
-
-
-        salary.forEach(function (item) {
-
-            transactions.push({
-
-                id: item._id,
-                title: "Salary",
-                category: "Salary",
-                type: "Income",
-                amount: item.amount,
-                date: item.date,
-                description: item.description
-
-            });
-
-        });
-
-
-        expenses.forEach(function (item) {
-
-            transactions.push({
-
-                id: item._id,
-                title: item.description,
-                category: item.category,
-                type: "Expense",
-                amount: item.amount,
-                date: item.date,
-                description: item.description
-
-            });
-
-        });
-
-
-        otherIncome.forEach(function (item) {
-
-            transactions.push({
-
-                id: item._id,
-                title: item.title,
-                category: item.category,
-                type: "Income",
-                amount: item.amount,
-                date: item.date,
-                description: item.description
-
-            });
-
-        });
-
-
-        savings.forEach(function (item) {
-
-            transactions.push({
-
-                id: item._id,
-                title: "Savings",
-                category: "Savings",
-                type: "Savings",
-                amount: item.amount,
-                date: item.date,
-                description: item.description
-
-            });
-
-        });
-
-
-        loans.forEach(function (item) {
-
-            transactions.push({
-
-                id: item._id,
-                title: item.personName,
-                category: "Loan",
-                type: item.loanType,
-                amount: item.amount,
-                date: item.date,
-                description: item.description
-
-            });
-
-        });
-
-
-        transactions.sort(function (a, b) {
-
-            return new Date(b.date) - new Date(a.date);
-
-        });
-
+        const entries = await getTransactions(req.userId, getMonthQuery(req));
+        const transactions = entries.map(toTransaction);
 
         res.status(200).json({
 
             totalTransactions: transactions.length,
+
+            totals: calculateTotals(transactions),
 
             transactions: transactions
 
@@ -156,7 +130,7 @@ router.get("/all", auth, async function (req, res) {
 
 });
 
- // Filter Transactions
+ // Filter Transactions (?type=All|Income|Expense|Savings|Lent|Borrowed|Loans|Loan Payment|Group Savings)
 
 router.get("/filter", auth, async function (req, res) {
 
@@ -164,208 +138,7 @@ router.get("/filter", auth, async function (req, res) {
 
         const filter = req.query.type;
 
-        const transactions = [];
-
-
-        if (filter === "All") {
-
-            const salary = await Salary.find({
-                userId: req.userId
-            });
-
-            const expenses = await Expense.find({
-                userId: req.userId
-            });
-
-            const otherIncome = await OtherIncome.find({
-                userId: req.userId
-            });
-
-            const savings = await Savings.find({
-                userId: req.userId
-            });
-
-            const loans = await Loan.find({
-                userId: req.userId
-            });
-
-
-            salary.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: "Salary",
-                    category: "Salary",
-                    type: "Income",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-
-            expenses.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.description,
-                    category: item.category,
-                    type: "Expense",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-
-            otherIncome.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.title,
-                    category: item.category,
-                    type: "Income",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-
-            savings.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: "Savings",
-                    category: "Savings",
-                    type: "Savings",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-
-            loans.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.personName,
-                    category: "Loan",
-                    type: item.loanType,
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-        } else if (filter === "Income") {
-
-            const salary = await Salary.find({
-                userId: req.userId
-            });
-
-            const otherIncome = await OtherIncome.find({
-                userId: req.userId
-            });
-
-
-            salary.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: "Salary",
-                    category: "Salary",
-                    type: "Income",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-
-            otherIncome.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.title,
-                    category: item.category,
-                    type: "Income",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-        } else if (filter === "Expense") {
-
-            const expenses = await Expense.find({
-                userId: req.userId
-            });
-
-            expenses.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.description,
-                    category: item.category,
-                    type: "Expense",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-        } else if (filter === "Savings") {
-
-            const savings = await Savings.find({
-                userId: req.userId
-            });
-
-            savings.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: "Savings",
-                    category: "Savings",
-                    type: "Savings",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-        } else if (filter === "Lent" || filter === "Borrowed") {
-
-            const loans = await Loan.find({
-                userId: req.userId,
-                loanType: filter
-            });
-
-            loans.forEach(function (item) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.personName,
-                    category: "Loan",
-                    type: item.loanType,
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            });
-
-        } else {
+        if (!Object.prototype.hasOwnProperty.call(FILTERS, filter)) {
 
             return res.status(400).json({
                 message: "Invalid transaction filter"
@@ -373,13 +146,19 @@ router.get("/filter", auth, async function (req, res) {
 
         }
 
+        if (!checkMonth(req, res)) {
+            return;
+        }
 
-        transactions.sort(function (a, b) {
+        const buckets = FILTERS[filter];
+        const entries = await getTransactions(req.userId, getMonthQuery(req));
+        const transactions = [];
 
-            return new Date(b.date) - new Date(a.date);
-
+        entries.forEach(function (entry) {
+            if (buckets === null || buckets.indexOf(entry.bucket) !== -1) {
+                transactions.push(toTransaction(entry));
+            }
         });
-
 
         res.status(200).json({
 
@@ -423,148 +202,27 @@ router.get("/search", auth, async function (req, res) {
 
         }
 
-        const salary = await Salary.find({
-            userId: req.userId
-        });
+        if (!checkMonth(req, res)) {
+            return;
+        }
 
-        const expenses = await Expense.find({
-            userId: req.userId
-        });
-
-        const otherIncome = await OtherIncome.find({
-            userId: req.userId
-        });
-
-        const savings = await Savings.find({
-            userId: req.userId
-        });
-
-        const loans = await Loan.find({
-            userId: req.userId
-        });
-
-
+        const searchText = String(search).toLowerCase();
+        const entries = await getTransactions(req.userId, getMonthQuery(req));
         const transactions = [];
 
+        entries.forEach(function (entry) {
 
-        salary.forEach(function (item) {
+            const text = (
+                String(entry.title || "") + " " +
+                String(entry.category || "") + " " +
+                String(entry.type || "") + " " +
+                String(entry.description || "")
+            ).toLowerCase();
 
-            if (
-                "Salary".toLowerCase().includes(search.toLowerCase()) ||
-                (item.description && item.description.toLowerCase().includes(search.toLowerCase()))
-            ) {
-
-                transactions.push({
-                    id: item._id,
-                    title: "Salary",
-                    category: "Salary",
-                    type: "Income",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
+            if (text.includes(searchText)) {
+                transactions.push(toTransaction(entry));
             }
-
         });
-
-
-        expenses.forEach(function (item) {
-
-            if (
-                item.category.toLowerCase().includes(search.toLowerCase()) ||
-                (item.description && item.description.toLowerCase().includes(search.toLowerCase()))
-            ) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.description,
-                    category: item.category,
-                    type: "Expense",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            }
-
-        });
-
-
-        otherIncome.forEach(function (item) {
-
-            if (
-                item.title.toLowerCase().includes(search.toLowerCase()) ||
-                item.category.toLowerCase().includes(search.toLowerCase()) ||
-                (item.description && item.description.toLowerCase().includes(search.toLowerCase()))
-            ) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.title,
-                    category: item.category,
-                    type: "Income",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            }
-
-        });
-
-
-        savings.forEach(function (item) {
-
-            if (
-                "Savings".toLowerCase().includes(search.toLowerCase()) ||
-                (item.description && item.description.toLowerCase().includes(search.toLowerCase()))
-            ) {
-
-                transactions.push({
-                    id: item._id,
-                    title: "Savings",
-                    category: "Savings",
-                    type: "Savings",
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            }
-
-        });
-
-
-        loans.forEach(function (item) {
-
-            if (
-                item.personName.toLowerCase().includes(search.toLowerCase()) ||
-                item.loanType.toLowerCase().includes(search.toLowerCase()) ||
-                (item.description && item.description.toLowerCase().includes(search.toLowerCase()))
-            ) {
-
-                transactions.push({
-                    id: item._id,
-                    title: item.personName,
-                    category: "Loan",
-                    type: item.loanType,
-                    amount: item.amount,
-                    date: item.date,
-                    description: item.description
-                });
-
-            }
-
-        });
-
-
-        transactions.sort(function (a, b) {
-
-            return new Date(b.date) - new Date(a.date);
-
-        });
-
 
         res.status(200).json({
 

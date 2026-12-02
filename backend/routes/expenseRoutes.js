@@ -1,9 +1,13 @@
-
 const express = require("express");
 const Expense = require("../models/Expense");
+const ExpenseCategory = require("../models/ExpenseCategory");
 const auth = require("../middlewaree/auth");
+const { afterFinanceChange } = require("../services/financeService");
 
 const router = express.Router();
+
+// Built-in categories available to every user
+const DEFAULT_CATEGORIES = ["Food", "Petrol", "Shopping", "Travel", "Bills", "Other"];
 
 // ADD EXPENSE API
 
@@ -12,7 +16,7 @@ router.post("/add", auth, async function (req, res) {
     try {
 
         const amount = req.body.amount;
-        const category = req.body.category;
+        const category = typeof req.body.category === "string" ? req.body.category.trim() : req.body.category;
         const description = req.body.description;
         const date = req.body.date;
 
@@ -20,6 +24,14 @@ router.post("/add", auth, async function (req, res) {
 
             return res.status(400).json({
                 message: "Amount, category and date are required"
+            });
+
+        }
+
+        if (Number(amount) <= 0 || isNaN(Number(amount))) {
+
+            return res.status(400).json({
+                message: "Enter a valid expense amount"
             });
 
         }
@@ -35,6 +47,8 @@ router.post("/add", auth, async function (req, res) {
         });
 
         await expense.save();
+
+        afterFinanceChange(req.userId, [expense.date]);
 
         res.status(201).json({
             message: "Expense added successfully",
@@ -60,7 +74,7 @@ router.get("/all", auth, async function (req, res) {
 
         const expenses = await Expense.find({
             userId: req.userId
-        });
+        }).sort({ date: -1, createdAt: -1 });
 
         res.status(200).json({
             message: "Expense details fetched successfully",
@@ -97,6 +111,8 @@ router.put("/update/:id", auth, async function (req, res) {
 
         }
 
+        const oldDate = expense.date;
+
         if (req.body.amount !== undefined) {
             expense.amount = req.body.amount;
         }
@@ -114,6 +130,8 @@ router.put("/update/:id", auth, async function (req, res) {
         }
 
         await expense.save();
+
+        afterFinanceChange(req.userId, [oldDate, expense.date]);
 
         res.status(200).json({
             message: "Expense updated successfully",
@@ -150,6 +168,8 @@ router.delete("/delete/:id", auth, async function (req, res) {
 
         }
 
+        afterFinanceChange(req.userId, [expense.date]);
+
         res.status(200).json({
             message: "Expense deleted successfully"
         });
@@ -165,88 +185,31 @@ router.delete("/delete/:id", auth, async function (req, res) {
 
 });
 
-// Update Recurring Expense
+// GET EXPENSE CATEGORIES (default + user's custom categories)
 
-router.put("/update/:id", auth, async function (req, res) {
+router.get("/category/all", auth, async function (req, res) {
 
     try {
 
-        const recurringExpense = await RecurringExpense.findOne({
-            _id: req.params.id,
+        const customCategories = await ExpenseCategory.find({
             userId: req.userId
+        }).sort({ createdAt: 1 });
+
+        const customNames = customCategories.map(function (item) {
+            return item.name;
         });
 
-        if (!recurringExpense) {
-
-            return res.status(404).json({
-                message: "Recurring expense not found"
-            });
-
-        }
-
-        if (req.body.paymentName) {
-            recurringExpense.paymentName = req.body.paymentName;
-        }
-
-        if (req.body.amount) {
-            recurringExpense.amount = req.body.amount;
-        }
-
-        if (req.body.category) {
-            recurringExpense.category = req.body.category;
-        }
-
-        if (req.body.frequency) {
-
-            if (req.body.frequency !== "Weekly" && req.body.frequency !== "Monthly") {
-
-                return res.status(400).json({
-                    message: "Invalid payment frequency"
-                });
-
-            }
-
-            recurringExpense.frequency = req.body.frequency;
-
-        }
-
-        if (req.body.startDate) {
-            recurringExpense.startDate = req.body.startDate;
-        }
-
-        if (req.body.nextPaymentDate) {
-            recurringExpense.nextPaymentDate = req.body.nextPaymentDate;
-        }
-
-        if (req.body.description !== undefined) {
-            recurringExpense.description = req.body.description;
-        }
-
-        if (req.body.status) {
-
-            if (req.body.status !== "Active" && req.body.status !== "Paused") {
-
-                return res.status(400).json({
-                    message: "Invalid status"
-                });
-
-            }
-
-            recurringExpense.status = req.body.status;
-
-        }
-
-        await recurringExpense.save();
-
         res.status(200).json({
-            message: "Recurring expense updated successfully",
-            recurringExpense: recurringExpense
+            message: "Categories fetched successfully",
+            defaultCategories: DEFAULT_CATEGORIES,
+            customCategories: customNames,
+            categories: DEFAULT_CATEGORIES.concat(customNames)
         });
 
     } catch (error) {
 
         res.status(500).json({
-            message: "Error updating recurring expense",
+            message: "Server error",
             error: error.message
         });
 
@@ -254,40 +217,106 @@ router.put("/update/:id", auth, async function (req, res) {
 
 });
 
+// ADD CUSTOM EXPENSE CATEGORY
 
-// Delete Recurring Expense
-
-router.delete("/delete/:id", auth, async function (req, res) {
+router.post("/category/add", auth, async function (req, res) {
 
     try {
 
-        const recurringExpense = await RecurringExpense.findOneAndDelete({
-            _id: req.params.id,
-            userId: req.userId
-        });
+        let name = req.body.name;
 
-        if (!recurringExpense) {
+        if (typeof name !== "string") {
+            name = "";
+        }
 
-            return res.status(404).json({
-                message: "Recurring expense not found"
+        // Remove extra spaces: "  Medical   Bills " -> "Medical Bills"
+        name = name.trim().replace(/\s+/g, " ");
+
+        if (name === "") {
+
+            return res.status(400).json({
+                message: "Category name cannot be empty"
             });
 
         }
 
-        res.status(200).json({
-            message: "Recurring expense deleted successfully"
+        if (name.length > 30) {
+
+            return res.status(400).json({
+                message: "Category name must be 30 characters or less"
+            });
+
+        }
+
+        if (name.toLowerCase() === "+ add new category" || name.toLowerCase() === "add new category") {
+
+            return res.status(400).json({
+                message: "Please enter a different category name"
+            });
+
+        }
+
+        const nameLower = name.toLowerCase();
+
+        let isDefault = false;
+
+        DEFAULT_CATEGORIES.forEach(function (category) {
+            if (category.toLowerCase() === nameLower) {
+                isDefault = true;
+            }
+        });
+
+        const existing = await ExpenseCategory.findOne({
+            userId: req.userId,
+            nameLower: nameLower
+        });
+
+        if (isDefault || existing) {
+
+            return res.status(400).json({
+                message: "Category \"" + name + "\" already exists"
+            });
+
+        }
+
+        const category = new ExpenseCategory({
+            userId: req.userId,
+            name: name,
+            nameLower: nameLower
+        });
+
+        try {
+
+            await category.save();
+
+        } catch (saveError) {
+
+            if (saveError && saveError.code === 11000) {
+
+                return res.status(400).json({
+                    message: "Category \"" + name + "\" already exists"
+                });
+
+            }
+
+            throw saveError;
+
+        }
+
+        res.status(201).json({
+            message: "Category added successfully",
+            category: category.name
         });
 
     } catch (error) {
 
         res.status(500).json({
-            message: "Error deleting recurring expense",
+            message: "Server error",
             error: error.message
         });
 
     }
 
 });
-
 
 module.exports = router;

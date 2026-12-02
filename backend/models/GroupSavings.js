@@ -65,7 +65,8 @@ const groupSavingsSchema = new mongoose.Schema({
     }
 
 }, {
-    timestamps: true
+    timestamps: true,
+    optimisticConcurrency: true
 });
 
 const GroupSavings = mongoose.model(

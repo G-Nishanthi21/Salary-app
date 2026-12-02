@@ -1,11 +1,43 @@
-
 const express = require("express");
+const mongoose = require("mongoose");
 const GroupSavings = require("../models/GroupSavings");
 const GroupSavingsPayment = require("../models/GroupSavingsPayment");
+const Notification = require("../models/Notification");
 
 const auth = require("../middlewaree/auth");
+const { afterFinanceChange } = require("../services/financeService");
+const { processGroupSavingsReminders } = require("../services/loanReminderService");
+const {
+    normalizeDateInput,
+    validatePaymentDate,
+    addPeriods,
+    getDayOfMonth
+} = require("../services/dateHelpers");
 
 const router = express.Router();
+
+function sendServerError(res, message, error) {
+
+    if (error instanceof mongoose.Error.VersionError) {
+        return res.status(409).json({
+            message: "This savings group was just updated. Please refresh and try again."
+        });
+    }
+
+    return res.status(500).json({
+        message: message,
+        error: error.message
+    });
+}
+
+async function refreshReminders(group) {
+
+    try {
+        await processGroupSavingsReminders(group);
+    } catch (error) {
+        console.error("Group savings reminder error:", error.message);
+    }
+}
 
 
 // Add Group Savings
@@ -49,10 +81,18 @@ router.post("/add", auth, async function (req, res) {
 
         }
 
+        if (!normalizeDateInput(startDate) || !normalizeDateInput(nextPaymentDate)) {
+
+            return res.status(400).json({
+                message: "Please select a valid date"
+            });
+
+        }
+
         const groupSavings = new GroupSavings({
 
             userId: req.userId,
-            groupName: groupName,
+            groupName: String(groupName).trim(),
             totalAmount: totalAmount,
             paymentAmount: paymentAmount,
             frequency: frequency,
@@ -67,6 +107,8 @@ router.post("/add", auth, async function (req, res) {
 
         await groupSavings.save();
 
+        await refreshReminders(groupSavings);
+
         res.status(201).json({
             message: "Group savings added successfully",
             groupSavings: groupSavings
@@ -74,17 +116,14 @@ router.post("/add", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Error adding group savings",
-            error: error.message
-        });
+        sendServerError(res, "Error adding group savings", error);
 
     }
 
 });
 
 
-// Get All Group Savings
+// Get All Group Savings (each group also includes its payment history)
 
 router.get("/all", auth, async function (req, res) {
 
@@ -92,24 +131,47 @@ router.get("/all", auth, async function (req, res) {
 
         const groupSavings = await GroupSavings.find({
             userId: req.userId
+        }).sort({ createdAt: -1 });
+
+        const payments = await GroupSavingsPayment.find({
+            userId: req.userId
+        }).sort({ paymentDate: -1, createdAt: -1 });
+
+        const paymentsByGroup = {};
+
+        payments.forEach(function (payment) {
+
+            const key = String(payment.groupSavingsId);
+
+            if (!paymentsByGroup[key]) {
+                paymentsByGroup[key] = [];
+            }
+
+            paymentsByGroup[key].push(payment);
+        });
+
+        const result = groupSavings.map(function (group) {
+
+            const groupObject = group.toObject();
+
+            groupObject.payments = paymentsByGroup[String(group._id)] || [];
+
+            return groupObject;
         });
 
         res.status(200).json({
-            groupSavings: groupSavings
+            groupSavings: result
         });
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Error getting group savings",
-            error: error.message
-        });
+        sendServerError(res, "Error getting group savings", error);
 
     }
 
 });
 
- // Add Group Savings Payment
+ // Add Group Savings Payment (Mark as Paid with the actual payment date)
 
 router.post("/payment/add", auth, async function (req, res) {
 
@@ -117,12 +179,13 @@ router.post("/payment/add", auth, async function (req, res) {
 
         const {
             groupSavingsId,
-            amount,
             paymentDate,
             description
         } = req.body;
 
-        if (!groupSavingsId || !amount || !paymentDate) {
+        const amount = Number(req.body.amount);
+
+        if (!groupSavingsId || !req.body.amount || !paymentDate) {
 
             return res.status(400).json({
                 message: "Please fill all required fields"
@@ -130,10 +193,28 @@ router.post("/payment/add", auth, async function (req, res) {
 
         }
 
-        if (amount <= 0) {
+        if (!Number.isFinite(amount) || amount <= 0) {
 
             return res.status(400).json({
                 message: "Amount must be greater than zero"
+            });
+
+        }
+
+        const checkedDate = validatePaymentDate(paymentDate);
+
+        if (checkedDate.error) {
+
+            return res.status(400).json({
+                message: checkedDate.error
+            });
+
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(groupSavingsId)) {
+
+            return res.status(404).json({
+                message: "Group savings not found"
             });
 
         }
@@ -159,7 +240,7 @@ router.post("/payment/add", auth, async function (req, res) {
 
         }
 
-        if (amount !== groupSavings.paymentAmount) {
+        if (amount !== Number(groupSavings.paymentAmount)) {
 
             return res.status(400).json({
                 message: "Please enter the correct payment amount"
@@ -175,45 +256,63 @@ router.post("/payment/add", auth, async function (req, res) {
 
         }
 
+        // The scheduled contribution this payment is for
+        const scheduledDate = groupSavings.nextPaymentDate;
+
+        const duplicate = await GroupSavingsPayment.findOne({
+            userId: req.userId,
+            groupSavingsId: String(groupSavings._id),
+            dueDate: scheduledDate
+        });
+
+        if (duplicate) {
+
+            return res.status(400).json({
+                message: "This contribution is already marked as paid"
+            });
+
+        }
+
+        // Update the group first. optimisticConcurrency makes a second
+        // request at the same moment fail instead of counting twice.
+        groupSavings.paidPayments = groupSavings.paidPayments + 1;
+
+        groupSavings.remainingPayments = groupSavings.totalPayments - groupSavings.paidPayments;
+
+        if (groupSavings.remainingPayments <= 0) {
+
+            groupSavings.remainingPayments = 0;
+            groupSavings.status = "Completed";
+
+        } else {
+
+            groupSavings.nextPaymentDate = addPeriods(
+                scheduledDate,
+                1,
+                groupSavings.frequency,
+                getDayOfMonth(groupSavings.startDate)
+            );
+
+        }
+
+        await groupSavings.save();
+
         const payment = new GroupSavingsPayment({
 
             userId: req.userId,
-            groupSavingsId: groupSavingsId,
+            groupSavingsId: String(groupSavings._id),
             amount: amount,
-            paymentDate: paymentDate,
+            paymentDate: checkedDate.dateString,
+            dueDate: scheduledDate,
             description: description
 
         });
 
         await payment.save();
 
-        groupSavings.paidPayments = groupSavings.paidPayments + 1;
+        await refreshReminders(groupSavings);
 
-        groupSavings.remainingPayments = groupSavings.totalPayments - groupSavings.paidPayments;
-
-        if (groupSavings.remainingPayments === 0) {
-
-            groupSavings.status = "Completed";
-
-        } else {
-
-            const nextDate = new Date(groupSavings.nextPaymentDate);
-
-            if (groupSavings.frequency === "Weekly") {
-
-                nextDate.setDate(nextDate.getDate() + 7);
-
-            } else {
-
-                nextDate.setMonth(nextDate.getMonth() + 1);
-
-            }
-
-            groupSavings.nextPaymentDate = nextDate;
-
-        }
-
-        await groupSavings.save();
+        afterFinanceChange(req.userId, [checkedDate.dateString]);
 
         res.status(201).json({
 
@@ -233,10 +332,72 @@ router.post("/payment/add", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-            message: "Error adding payment",
-            error: error.message
+        sendServerError(res, "Error adding payment", error);
+
+    }
+
+});
+
+
+// Edit the actual payment date of an existing payment.
+// Only the date (and description) change, so the paid count and
+// total paid amount stay exactly the same.
+
+router.put("/payment/edit/:paymentId", auth, async function (req, res) {
+
+    try {
+
+        if (!mongoose.Types.ObjectId.isValid(req.params.paymentId)) {
+
+            return res.status(404).json({
+                message: "Payment not found"
+            });
+
+        }
+
+        const payment = await GroupSavingsPayment.findOne({
+            _id: req.params.paymentId,
+            userId: req.userId
         });
+
+        if (!payment) {
+
+            return res.status(404).json({
+                message: "Payment not found"
+            });
+
+        }
+
+        const checkedDate = validatePaymentDate(req.body.paymentDate);
+
+        if (checkedDate.error) {
+
+            return res.status(400).json({
+                message: checkedDate.error
+            });
+
+        }
+
+        const oldDate = payment.paymentDate;
+
+        payment.paymentDate = checkedDate.dateString;
+
+        if (req.body.description !== undefined) {
+            payment.description = req.body.description;
+        }
+
+        await payment.save();
+
+        afterFinanceChange(req.userId, [oldDate, checkedDate.dateString]);
+
+        res.status(200).json({
+            message: "Payment date updated successfully",
+            payment: payment
+        });
+
+    } catch (error) {
+
+        sendServerError(res, "Error updating payment", error);
 
     }
 
@@ -248,6 +409,14 @@ router.post("/payment/add", auth, async function (req, res) {
 router.get("/payment/:groupSavingsId", auth, async function (req, res) {
 
     try {
+
+        if (!mongoose.Types.ObjectId.isValid(req.params.groupSavingsId)) {
+
+            return res.status(404).json({
+                message: "Group savings not found"
+            });
+
+        }
 
         const groupSavings = await GroupSavings.findOne({
             _id: req.params.groupSavingsId,
@@ -291,13 +460,7 @@ router.get("/payment/:groupSavingsId", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-
-            message: "Error getting payment history",
-
-            error: error.message
-
-        });
+        sendServerError(res, "Error getting payment history", error);
 
     }
 
@@ -412,6 +575,8 @@ router.put("/update/:id", auth, async function (req, res) {
 
         await groupSavings.save();
 
+        await refreshReminders(groupSavings);
+
         res.status(200).json({
 
             message: "Group savings updated successfully",
@@ -422,13 +587,7 @@ router.put("/update/:id", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-
-            message: "Error updating group savings",
-
-            error: error.message
-
-        });
+        sendServerError(res, "Error updating group savings", error);
 
     }
 
@@ -456,12 +615,29 @@ router.delete("/delete/:id", auth, async function (req, res) {
 
         }
 
+        const payments = await GroupSavingsPayment.find({
+            groupSavingsId: req.params.id,
+            userId: req.userId
+        });
+
         await GroupSavingsPayment.deleteMany({
 
             groupSavingsId: req.params.id,
             userId: req.userId
 
         });
+
+        await Notification.deleteMany({
+            userId: req.userId,
+            sourceType: "GroupSavings",
+            sourceId: String(groupSavings._id)
+        });
+
+        const dates = payments.map(function (payment) {
+            return payment.paymentDate;
+        });
+
+        afterFinanceChange(req.userId, dates);
 
         res.status(200).json({
 
@@ -471,13 +647,7 @@ router.delete("/delete/:id", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-
-            message: "Error deleting group savings",
-
-            error: error.message
-
-        });
+        sendServerError(res, "Error deleting group savings", error);
 
     }
 
@@ -540,13 +710,7 @@ router.get("/summary", auth, async function (req, res) {
 
     } catch (error) {
 
-        res.status(500).json({
-
-            message: "Error getting group savings summary",
-
-            error: error.message
-
-        });
+        sendServerError(res, "Error getting group savings summary", error);
 
     }
 

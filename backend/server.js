@@ -1,4 +1,3 @@
-
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -8,6 +7,7 @@ const userRoutes = require("./routes/userRoutes");
 const salaryRoutes = require("./routes/salaryRoutes");
 const expenseRoutes = require("./routes/expenseRoutes");
 const loanRoutes = require("./routes/loanRoutes");
+const formalLoanRoutes = require("./routes/formalLoanRoutes");
 const recurringExpenseRoutes = require("./routes/recurringExpenseRoutes");
 const otherIncomeRoutes = require("./routes/otherIncomeRoutes");
 const groupSavingsRoutes = require("./routes/groupSavingsRoutes");
@@ -19,7 +19,10 @@ const notificationRoutes = require("./routes/notificationRoutes");
 
 
 
-const { startLoanReminderScheduler } = require("./services/loanReminderService");
+const {
+    startLoanReminderScheduler,
+    migrateNotifications
+} = require("./services/loanReminderService");
 
 const app = express();
 
@@ -34,6 +37,7 @@ app.use("/api/user", userRoutes);
 app.use("/api/salary", salaryRoutes);
 app.use("/api/expense", expenseRoutes);
 app.use("/api/loan", loanRoutes);
+app.use("/api/loan-management", formalLoanRoutes);
 app.use("/api/other-income", otherIncomeRoutes);
 app.use("/api/recurring-expense", recurringExpenseRoutes);
 app.use("/api/group-savings", groupSavingsRoutes);
@@ -43,9 +47,15 @@ app.use("/api/transaction", transactionRoutes);
 app.use("/api/notification", notificationRoutes);
 
 mongoose.connect(process.env.MONGO_URL)
-    .then(function () {
+    .then(async function () {
 
         console.log("MongoDB Connected Successfully");
+
+        try {
+            await migrateNotifications();
+        } catch (error) {
+            console.log("Notification migration error:", error.message);
+        }
 
         startLoanReminderScheduler();
 

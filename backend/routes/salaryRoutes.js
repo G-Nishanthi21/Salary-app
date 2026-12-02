@@ -1,9 +1,24 @@
-
 const express = require("express");
 const Salary = require("../models/Salary");
 const auth = require("../middlewaree/auth");
+const { afterFinanceChange } = require("../services/financeService");
+const { isValidMonthString, getKolkataMonth } = require("../services/dateHelpers");
 
 const router = express.Router();
+
+// Returns an error message when salaryMonth is invalid, otherwise null
+function checkSalaryMonth(salaryMonth) {
+
+    if (salaryMonth === undefined || salaryMonth === null || salaryMonth === "") {
+        return null;
+    }
+
+    if (!isValidMonthString(salaryMonth)) {
+        return "Invalid salary month. Use YYYY-MM";
+    }
+
+    return null;
+}
 
 // ADD SALARY API
 
@@ -14,6 +29,7 @@ router.post("/add", auth, async function (req, res) {
         const amount = req.body.amount;
         const date = req.body.date;
         const description = req.body.description;
+        const salaryMonth = req.body.salaryMonth;
 
         if (!amount || !date) {
 
@@ -23,16 +39,42 @@ router.post("/add", auth, async function (req, res) {
 
         }
 
-        const salary = new Salary({
+        if (Number(amount) <= 0 || isNaN(Number(amount))) {
+
+            return res.status(400).json({
+                message: "Please enter a valid salary amount"
+            });
+
+        }
+
+        const monthError = checkSalaryMonth(salaryMonth);
+
+        if (monthError) {
+
+            return res.status(400).json({
+                message: monthError
+            });
+
+        }
+
+        const salaryData = {
 
             userId: req.userId,
             amount: amount,
             date: date,
             description: description
 
-        });
+        };
+
+        if (salaryMonth) {
+            salaryData.salaryMonth = salaryMonth;
+        }
+
+        const salary = new Salary(salaryData);
 
         await salary.save();
+
+        afterFinanceChange(req.userId, [salary.date, salary.salaryMonth]);
 
         res.status(201).json({
             message: "Salary added successfully",
@@ -58,7 +100,7 @@ router.get("/all", auth, async function (req, res) {
 
         const salaries = await Salary.find({
             userId: req.userId
-        });
+        }).sort({ date: -1 });
 
         res.status(200).json({
             message: "Salary details fetched successfully",
@@ -95,6 +137,8 @@ router.put("/update/:id", auth, async function (req, res) {
 
         }
 
+        const oldMonth = salary.salaryMonth || getKolkataMonth(salary.date);
+
         if (req.body.amount !== undefined) {
             salary.amount = req.body.amount;
         }
@@ -107,7 +151,24 @@ router.put("/update/:id", auth, async function (req, res) {
             salary.description = req.body.description;
         }
 
+        if (req.body.salaryMonth !== undefined) {
+
+            const monthError = checkSalaryMonth(req.body.salaryMonth);
+
+            if (monthError) {
+
+                return res.status(400).json({
+                    message: monthError
+                });
+
+            }
+
+            salary.salaryMonth = req.body.salaryMonth || undefined;
+        }
+
         await salary.save();
+
+        afterFinanceChange(req.userId, [oldMonth, salary.date, salary.salaryMonth]);
 
         res.status(200).json({
             message: "Salary updated successfully",
@@ -143,6 +204,8 @@ router.delete("/delete/:id", auth, async function (req, res) {
             });
 
         }
+
+        afterFinanceChange(req.userId, [salary.date, salary.salaryMonth]);
 
         res.status(200).json({
             message: "Salary deleted successfully"

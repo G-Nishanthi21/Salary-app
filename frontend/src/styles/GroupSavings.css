@@ -479,3 +479,93 @@
         padding: 12px;
     }
 }
+
+/* Actual payment date + messages */
+
+.group-paid-date {
+    margin-bottom: 12px;
+}
+
+.group-paid-date input {
+    background: #F0E1D2;
+}
+
+.group-error {
+    color: #B53D3D;
+    font-size: 12px;
+    margin: 12px 0 0;
+}
+
+.group-success {
+    color: #28613B;
+    font-size: 12px;
+    margin: 12px 0 0;
+}
+
+.group-add-button:disabled,
+.group-paid-button:disabled,
+.group-edit-save:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Payment history - edit date */
+
+.group-payment-row > span:first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: #4B172D;
+    font-weight: 600;
+}
+
+.group-due-note {
+    color: #795D69;
+    font-size: 11px;
+    font-weight: 400;
+}
+
+.group-edit-link {
+    border: none;
+    background: none;
+    color: #783B54;
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+}
+
+.group-payment-edit input {
+    flex: 1;
+    min-width: 140px;
+    padding: 8px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    background: #E8D5C3;
+    color: #4B172D;
+    outline: none;
+}
+
+.group-payment-edit input:focus {
+    border-color: #4B172D;
+}
+
+.group-edit-save,
+.group-edit-cancel {
+    padding: 8px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.group-edit-save {
+    background: #4B172D;
+    color: #F0E1D2;
+    border: none;
+}
+
+.group-edit-cancel {
+    background: transparent;
+    color: #4B172D;
+    border: 1px solid #D5BBA7;
+}

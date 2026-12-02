@@ -593,3 +593,107 @@
     }
 
 }
+
+/* Month picker */
+
+.dashboard-month-picker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    background: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-radius: 12px;
+    color: #4B172D;
+}
+
+.dashboard-month-picker label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #704A5C;
+}
+
+.dashboard-month-picker input {
+    padding: 7px 9px;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    background: #E8D5C3;
+    color: #4B172D;
+    font-size: 13px;
+    outline: none;
+    max-width: 100%;
+}
+
+.dashboard-month-picker button {
+    padding: 7px 10px;
+    border: none;
+    border-radius: 8px;
+    background: #4B172D;
+    color: #F0E1D2;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.dashboard-error {
+    margin-bottom: 15px;
+}
+
+/* Monthly cash flow */
+
+.cashflow-list {
+    width: 100%;
+}
+
+.cashflow-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #D5BBA7;
+    font-size: 13px;
+    color: #704A5C;
+}
+
+.cashflow-row strong {
+    color: #4B172D;
+    white-space: nowrap;
+}
+
+.cashflow-in {
+    color: #28613B !important;
+}
+
+.cashflow-out {
+    color: #B53D3D !important;
+}
+
+.cashflow-total {
+    border-bottom: none;
+    font-weight: 700;
+    color: #4B172D;
+}
+
+.cashflow-total + .cashflow-total {
+    border-top: 1px solid #D5BBA7;
+}
+
+@media (max-width: 480px) {
+
+    .dashboard-welcome {
+        flex-wrap: wrap;
+    }
+
+    .dashboard-month-picker {
+        width: 100%;
+    }
+
+    .dashboard-month-picker input {
+        flex: 1;
+    }
+
+    .cashflow-row {
+        font-size: 12px;
+    }
+}

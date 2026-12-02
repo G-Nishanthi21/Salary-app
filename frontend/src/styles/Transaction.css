@@ -385,3 +385,40 @@
         font-size: 12px;
     }
 }
+
+/* Month filter */
+
+@media (min-width: 769px) {
+
+    .transaction-filter-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.transaction-month-row {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+}
+
+.transaction-month-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.transaction-all-months {
+    flex-shrink: 0;
+    padding: 0 12px;
+    border: 1px solid #D5BBA7;
+    border-radius: 9px;
+    background: #E8D5C3;
+    color: #4B172D;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.transaction-all-months.selected-filter {
+    background: #4B172D;
+    color: #F0E1D2;
+    border-color: #4B172D;
+}

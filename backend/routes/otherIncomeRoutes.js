@@ -2,6 +2,7 @@
 const express = require("express");
 const OtherIncome = require("../models/OtherIncome");
 const auth = require("../middlewaree/auth");
+const { afterFinanceChange } = require("../services/financeService");
 
 const router = express.Router();
 
@@ -38,6 +39,8 @@ router.post("/add", auth, async function (req, res) {
 
         await otherIncome.save();
 
+        afterFinanceChange(req.userId, [otherIncome.date]);
+
         res.status(201).json({
             message: "Other income added successfully",
             otherIncome: otherIncome
@@ -62,7 +65,7 @@ router.get("/all", auth, async function (req, res) {
 
         const otherIncome = await OtherIncome.find({
             userId: req.userId
-        });
+        }).sort({ date: -1 });
 
         res.status(200).json({
             message: "Other income details fetched successfully",
@@ -99,6 +102,8 @@ router.put("/update/:id", auth, async function (req, res) {
 
         }
 
+        const oldDate = otherIncome.date;
+
         if (req.body.title !== undefined) {
             otherIncome.title = req.body.title;
         }
@@ -120,6 +125,8 @@ router.put("/update/:id", auth, async function (req, res) {
         }
 
         await otherIncome.save();
+
+        afterFinanceChange(req.userId, [oldDate, otherIncome.date]);
 
         res.status(200).json({
             message: "Other income updated successfully",
@@ -155,6 +162,8 @@ router.delete("/delete/:id", auth, async function (req, res) {
             });
 
         }
+
+        afterFinanceChange(req.userId, [otherIncome.date]);
 
         res.status(200).json({
             message: "Other income deleted successfully"

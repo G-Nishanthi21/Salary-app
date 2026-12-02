@@ -1,18 +1,63 @@
-
 const express = require("express");
 
-const Salary = require("../models/Salary");
-const Expense = require("../models/Expense");
-const OtherIncome = require("../models/OtherIncome");
-const Savings = require("../models/Savings");
-const Loan = require("../models/Loan");
-
+const MonthlyReport = require("../models/MonthlyReport");
 const auth = require("../middlewaree/auth");
+const {
+    buildLedger,
+    summarizeMonth,
+    closeFinishedMonths
+} = require("../services/financeService");
+const {
+    getCurrentMonth,
+    isValidMonthString
+} = require("../services/dateHelpers");
 
 const router = express.Router();
 
+// Calculates the report of a month. Finished months are always
+// re-calculated from the latest data and saved as closed reports,
+// so past transactions added after closing are included correctly.
+async function getMonthReport(userId, month) {
 
-// Monthly Report
+    const currentMonth = getCurrentMonth();
+
+    if (month < currentMonth) {
+        await closeFinishedMonths(userId);
+    }
+
+    const entries = await buildLedger(userId);
+    const summary = summarizeMonth(entries, month);
+
+    let status = "Open";
+    let closedAt = null;
+
+    if (month < currentMonth) {
+
+        const stored = await MonthlyReport.findOne({
+            userId: String(userId),
+            month: month
+        }, { closedAt: 1, status: 1 });
+
+        status = "Closed";
+
+        if (stored) {
+            closedAt = stored.closedAt;
+        }
+
+    } else if (month > currentMonth) {
+
+        status = "Upcoming";
+
+    }
+
+    summary.status = status;
+    summary.closedAt = closedAt;
+
+    return summary;
+}
+
+
+// Monthly Report (older summary format - kept for compatibility)
 
 router.get("/monthly", auth, async function (req, res) {
 
@@ -28,9 +73,7 @@ router.get("/monthly", auth, async function (req, res) {
 
         }
 
-        const startDate = new Date(month + "-01");
-
-        if (isNaN(startDate.getTime()) || !/^\d{4}-\d{2}$/.test(month)) {
+        if (!isValidMonthString(month)) {
 
             return res.status(400).json({
                 message: "Invalid month format. Use YYYY-MM"
@@ -38,146 +81,29 @@ router.get("/monthly", auth, async function (req, res) {
 
         }
 
-        const endDate = new Date(startDate);
-
-        endDate.setMonth(endDate.getMonth() + 1);
-
-
-        const salary = await Salary.find({
-
-            userId: req.userId,
-
-            date: {
-                $gte: startDate,
-                $lt: endDate
-            }
-
-        });
-
-
-        const expenses = await Expense.find({
-
-            userId: req.userId,
-
-            date: {
-                $gte: startDate,
-                $lt: endDate
-            }
-
-        });
-
-
-        const otherIncome = await OtherIncome.find({
-
-            userId: req.userId,
-
-            date: {
-                $gte: startDate,
-                $lt: endDate
-            }
-
-        });
-
-
-        const savings = await Savings.find({
-
-            userId: req.userId,
-
-            date: {
-                $gte: startDate,
-                $lt: endDate
-            }
-
-        });
-
-
-        const loans = await Loan.find({
-
-            userId: req.userId,
-
-            date: {
-                $gte: startDate,
-                $lt: endDate
-            }
-
-        });
-
-
-        let totalSalary = 0;
-        let totalExpenses = 0;
-        let totalOtherIncome = 0;
-        let totalSavings = 0;
-        let moneyLent = 0;
-        let moneyBorrowed = 0;
-
-
-        salary.forEach(function (item) {
-
-            totalSalary = totalSalary + item.amount;
-
-        });
-
-
-        expenses.forEach(function (item) {
-
-            totalExpenses = totalExpenses + item.amount;
-
-        });
-
-
-        otherIncome.forEach(function (item) {
-
-            totalOtherIncome = totalOtherIncome + item.amount;
-
-        });
-
-
-        savings.forEach(function (item) {
-
-            totalSavings = totalSavings + item.amount;
-
-        });
-
-
-        loans.forEach(function (item) {
-
-            if (item.loanType === "Lent") {
-
-                moneyLent = moneyLent + item.amount;
-
-            } else if (item.loanType === "Borrowed") {
-
-                moneyBorrowed = moneyBorrowed + item.amount;
-
-            }
-
-        });
-
-
-        const totalIncome = totalSalary + totalOtherIncome;
-
-        const availableBalance = totalIncome - totalExpenses - totalSavings;
-
+        const report = await getMonthReport(req.userId, month);
 
         res.status(200).json({
 
             selectedMonth: month,
 
-            totalSalary: totalSalary,
+            totalSalary: report.totalSalary,
 
-            totalOtherIncome: totalOtherIncome,
+            totalOtherIncome: report.otherIncome,
 
-            totalIncome: totalIncome,
+            totalIncome: report.totalIncome,
 
-            totalExpenses: totalExpenses,
+            totalExpenses: report.totalExpenses,
 
-            totalSavings: totalSavings,
+            totalSavings: report.otherSavings,
 
-            moneyLent: moneyLent,
+            moneyLent: report.moneyLent,
 
-            moneyBorrowed: moneyBorrowed,
+            moneyBorrowed: report.moneyBorrowed,
 
-            availableBalance: availableBalance
+            availableBalance: report.closingBalance,
+
+            report: report
 
         });
 
@@ -189,6 +115,87 @@ router.get("/monthly", auth, async function (req, res) {
 
             error: error.message
 
+        });
+
+    }
+
+});
+
+
+// Full Monthly Report: /api/report/month?month=YYYY-MM
+
+router.get("/month", auth, async function (req, res) {
+
+    try {
+
+        let month = req.query.month;
+
+        if (!month) {
+            month = getCurrentMonth();
+        }
+
+        if (!isValidMonthString(month)) {
+
+            return res.status(400).json({
+                message: "Invalid month format. Use YYYY-MM"
+            });
+
+        }
+
+        const report = await getMonthReport(req.userId, month);
+
+        res.status(200).json({
+            message: "Monthly report fetched successfully",
+            report: report
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Error getting monthly report",
+            error: error.message
+        });
+
+    }
+
+});
+
+
+// List of closed monthly reports (newest first)
+
+router.get("/history", auth, async function (req, res) {
+
+    try {
+
+        await closeFinishedMonths(req.userId);
+
+        const reports = await MonthlyReport.find(
+            { userId: String(req.userId) },
+            {
+                month: 1,
+                monthLabel: 1,
+                openingBalance: 1,
+                totalIncome: 1,
+                totalExpenses: 1,
+                netCashFlow: 1,
+                closingBalance: 1,
+                status: 1,
+                closedAt: 1,
+                lastCalculatedAt: 1
+            }
+        ).sort({ month: -1 });
+
+        res.status(200).json({
+            message: "Report history fetched successfully",
+            currentMonth: getCurrentMonth(),
+            reports: reports
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Error getting report history",
+            error: error.message
         });
 
     }

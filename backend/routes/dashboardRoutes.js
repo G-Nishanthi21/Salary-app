@@ -1,117 +1,139 @@
-
 const express = require("express");
 
-const Salary = require("../models/Salary");
-const Expense = require("../models/Expense");
-const OtherIncome = require("../models/OtherIncome");
-const Savings = require("../models/Savings");
-const Loan = require("../models/Loan");
-
 const auth = require("../middlewaree/auth");
+const {
+    loadUserData,
+    buildLedgerFromData,
+    summarizeMonth,
+    calculateOutstanding,
+    calculateAvailableBalance
+} = require("../services/financeService");
+const {
+    getCurrentMonth,
+    isValidMonthString,
+    getMonthLabel,
+    roundMoney
+} = require("../services/dateHelpers");
 
 const router = express.Router();
 
 
 // Dashboard Summary
+// Optional query: ?month=YYYY-MM (default: current month in Asia/Kolkata)
 
 router.get("/summary", auth, async function (req, res) {
 
     try {
 
-        const salary = await Salary.find({
-            userId: req.userId
-        });
+        let month = req.query.month;
 
-        const expenses = await Expense.find({
-            userId: req.userId
-        });
+        if (!month) {
+            month = getCurrentMonth();
+        }
 
-        const otherIncome = await OtherIncome.find({
-            userId: req.userId
-        });
+        if (!isValidMonthString(month)) {
 
-        const savings = await Savings.find({
-            userId: req.userId
-        });
+            return res.status(400).json({
+                message: "Invalid month format. Use YYYY-MM"
+            });
 
-        const loans = await Loan.find({
-            userId: req.userId
-        });
+        }
 
+        const data = await loadUserData(req.userId);
+        const entries = buildLedgerFromData(data);
+        const monthSummary = summarizeMonth(entries, month);
+        const outstanding = calculateOutstanding(data);
+        const availableBalance = calculateAvailableBalance(entries);
 
+        // All-time totals (kept for older screens that use them)
         let totalSalary = 0;
-        let totalExpenses = 0;
         let totalOtherIncome = 0;
+        let totalExpenses = 0;
         let totalSavings = 0;
-        let moneyLent = 0;
-        let moneyBorrowed = 0;
+        let totalGroupSavings = 0;
+        let totalLoanPayments = 0;
 
+        entries.forEach(function (entry) {
 
-        salary.forEach(function (item) {
-
-            totalSalary = totalSalary + item.amount;
-
-        });
-
-
-        expenses.forEach(function (item) {
-
-            totalExpenses = totalExpenses + item.amount;
-
-        });
-
-
-        otherIncome.forEach(function (item) {
-
-            totalOtherIncome = totalOtherIncome + item.amount;
-
-        });
-
-
-        savings.forEach(function (item) {
-
-            totalSavings = totalSavings + item.amount;
-
-        });
-
-
-        loans.forEach(function (item) {
-
-            if (item.loanType === "Lent") {
-
-                moneyLent = moneyLent + item.amount;
-
-            } else if (item.loanType === "Borrowed") {
-
-                moneyBorrowed = moneyBorrowed + item.amount;
-
+            if (entry.bucket === "salary") {
+                totalSalary = totalSalary + entry.amount;
+            } else if (entry.bucket === "otherIncome") {
+                totalOtherIncome = totalOtherIncome + entry.amount;
+            } else if (entry.bucket === "expense") {
+                totalExpenses = totalExpenses + entry.amount;
+            } else if (entry.bucket === "savings") {
+                totalSavings = totalSavings + entry.amount;
+            } else if (entry.bucket === "groupSavings") {
+                totalGroupSavings = totalGroupSavings + entry.amount;
+            } else if (entry.bucket === "loanPayment") {
+                totalLoanPayments = totalLoanPayments + entry.amount;
             }
-
         });
 
+        // Expenses of the selected month, newest first
+        const recentExpenses = [];
 
-        const totalIncome = totalSalary + totalOtherIncome;
+        entries.forEach(function (entry) {
+            if (entry.month === month && entry.bucket === "expense") {
+                recentExpenses.push({
+                    _id: entry.recordId,
+                    category: entry.category,
+                    description: entry.description,
+                    amount: entry.amount,
+                    date: entry.date
+                });
+            }
+        });
 
-        const availableBalance = totalIncome - totalExpenses - totalSavings;
-
+        recentExpenses.reverse();
 
         res.status(200).json({
 
-            totalSalary: totalSalary,
+            month: month,
+            monthLabel: getMonthLabel(month),
 
-            totalOtherIncome: totalOtherIncome,
+            // Current (selected) month
+            currentMonthSalary: monthSummary.totalSalary,
+            currentMonthOtherIncome: monthSummary.otherIncome,
+            currentMonthIncome: monthSummary.totalIncome,
+            currentMonthExpenses: monthSummary.totalExpenses,
+            currentMonthRemaining: roundMoney(monthSummary.totalIncome - monthSummary.totalExpenses),
+            currentMonthGroupSavings: monthSummary.groupSavingsContributions,
+            currentMonthLoanPayments: monthSummary.loanPayments,
+            openingBalance: monthSummary.openingBalance,
+            closingBalance: monthSummary.closingBalance,
+            monthlyCashFlow: {
+                moneyIn: monthSummary.totalMoneyIn,
+                moneyOut: monthSummary.totalMoneyOut,
+                net: monthSummary.netCashFlow,
+                moneyLent: monthSummary.moneyLent,
+                lentReceived: monthSummary.lentReceived,
+                moneyBorrowed: monthSummary.moneyBorrowed,
+                borrowedRepaid: monthSummary.borrowedRepaid,
+                loanPayments: monthSummary.loanPayments,
+                groupSavings: monthSummary.groupSavingsContributions
+            },
+            categorySummary: monthSummary.categorySummary,
+            recentExpenses: recentExpenses.slice(0, 10),
 
-            totalIncome: totalIncome,
-
-            totalExpenses: totalExpenses,
-
-            totalSavings: totalSavings,
-
+            // Overall (all months)
             availableBalance: availableBalance,
+            moneyLentPending: outstanding.lentPending,
+            moneyBorrowedPending: outstanding.borrowedPending,
+            totalLoanOutstanding: outstanding.loanOutstanding,
+            activeLoans: outstanding.activeLoans,
+            groupSavingsRemaining: outstanding.groupSavingsRemaining,
+            totalGroupSavingsContributions: roundMoney(totalGroupSavings),
+            totalLoanPayments: roundMoney(totalLoanPayments),
 
-            moneyLent: moneyLent,
-
-            moneyBorrowed: moneyBorrowed
+            // Older field names kept for compatibility
+            totalSalary: roundMoney(totalSalary),
+            totalOtherIncome: roundMoney(totalOtherIncome),
+            totalIncome: roundMoney(totalSalary + totalOtherIncome),
+            totalExpenses: roundMoney(totalExpenses),
+            totalSavings: roundMoney(totalSavings),
+            moneyLent: outstanding.lentPending,
+            moneyBorrowed: outstanding.borrowedPending
 
         });
 

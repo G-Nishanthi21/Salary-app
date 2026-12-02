@@ -23,6 +23,11 @@ const groupSavingsPaymentSchema = new mongoose.Schema({
         required: true
     },
 
+    // Scheduled contribution date this payment was made for
+    dueDate: {
+        type: Date
+    },
+
     description: {
         type: String
     }
