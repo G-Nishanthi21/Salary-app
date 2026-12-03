@@ -177,6 +177,7 @@ router.get("/history", auth, async function (req, res) {
                 openingBalance: 1,
                 totalIncome: 1,
                 totalExpenses: 1,
+                monthBalance: 1,
                 netCashFlow: 1,
                 closingBalance: 1,
                 status: 1,

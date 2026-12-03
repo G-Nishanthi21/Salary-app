@@ -97,10 +97,15 @@ router.get("/summary", auth, async function (req, res) {
             currentMonthOtherIncome: monthSummary.otherIncome,
             currentMonthIncome: monthSummary.totalIncome,
             currentMonthExpenses: monthSummary.totalExpenses,
-            currentMonthRemaining: roundMoney(monthSummary.totalIncome - monthSummary.totalExpenses),
+            // Current Month Balance = this month's income - this month's expenses only
+            currentMonthBalance: monthSummary.monthBalance,
+            currentMonthRemaining: monthSummary.monthBalance,
+            salaryCredited: monthSummary.totalSalary > 0,
             currentMonthGroupSavings: monthSummary.groupSavingsContributions,
             currentMonthLoanPayments: monthSummary.loanPayments,
+            // Money left over from all previous months (carried forward)
             openingBalance: monthSummary.openingBalance,
+            carriedForwardBalance: monthSummary.openingBalance,
             closingBalance: monthSummary.closingBalance,
             monthlyCashFlow: {
                 moneyIn: monthSummary.totalMoneyIn,

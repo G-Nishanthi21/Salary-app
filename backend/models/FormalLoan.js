@@ -80,6 +80,46 @@ const formalLoanSchema = new mongoose.Schema({
         enum: ["Weekly", "Monthly"]
     },
 
+    // Loan duration entered by the user, for example 24 Months or 2 Years.
+    // Older loans may not have these fields - they are optional.
+    durationValue: {
+        type: Number,
+        default: null
+    },
+
+    durationUnit: {
+        type: String,
+        enum: ["Weeks", "Months", "Years", null],
+        default: null
+    },
+
+    // Calculated schedule details
+    totalInstallments: {
+        type: Number,
+        default: 0
+    },
+
+    paidInstallments: {
+        type: Number,
+        default: 0
+    },
+
+    remainingInstallments: {
+        type: Number,
+        default: 0
+    },
+
+    expectedCompletionDate: {
+        type: Date,
+        default: null
+    },
+
+    // Date of the payment that finished the loan
+    completedDate: {
+        type: Date,
+        default: null
+    },
+
     startDate: {
         type: Date,
         required: true

@@ -86,12 +86,42 @@ function recalculateFormalLoan(loan) {
 
     loan.remainingBalance = remaining;
 
+    // Installment schedule. A partly paid installment still counts as remaining.
+    const totalInstallments = countInstallments(loan.totalAmount, installment);
+    let remainingInstallments = 0;
+
+    if (remaining > 0) {
+        remainingInstallments = countInstallments(remaining, installment);
+    }
+
+    loan.totalInstallments = totalInstallments;
+    loan.remainingInstallments = remainingInstallments;
+    loan.paidInstallments = totalInstallments - remainingInstallments;
+
+    loan.expectedCompletionDate = addPeriods(
+        loan.firstDueDate,
+        totalInstallments - 1,
+        loan.frequency,
+        anchorDay
+    );
+
     if (remaining <= 0) {
 
         loan.status = "Completed";
         loan.nextDueDate = null;
 
+        // Date of the latest payment (supports early completion)
+        let lastPaymentDate = null;
+
+        orderedPayments.forEach(function (payment) {
+            lastPaymentDate = payment.paymentDate;
+        });
+
+        loan.completedDate = lastPaymentDate;
+
     } else {
+
+        loan.completedDate = null;
 
         // Number of installments fully paid. A partial payment keeps the
         // same due date until the full installment has been paid.
@@ -105,6 +135,104 @@ function recalculateFormalLoan(loan) {
             anchorDay
         );
     }
+}
+
+// Number of installments needed to repay an amount, for example 120000 / 5000 = 24.
+// A smaller last installment counts as one installment.
+function countInstallments(amount, installment) {
+
+    const value = roundMoney(Number(amount) / Number(installment));
+
+    return Math.ceil(value - 0.000001);
+}
+
+function formatRupees(value) {
+    return "₹" + roundMoney(value).toLocaleString("en-IN");
+}
+
+// Number of scheduled installments inside the loan duration.
+// Monthly payments: Months or Years. Weekly payments: Weeks, Months or Years.
+function getInstallmentsFromDuration(durationValue, durationUnit, frequency, firstDueDate) {
+
+    const value = Number(durationValue);
+
+    if (!Number.isInteger(value) || value <= 0) {
+        return { error: "Enter a valid loan duration (whole number greater than zero)" };
+    }
+
+    if (durationUnit !== "Weeks" && durationUnit !== "Months" && durationUnit !== "Years") {
+        return { error: "Duration unit must be Weeks, Months or Years" };
+    }
+
+    if (frequency === "Monthly") {
+
+        if (durationUnit === "Months") {
+            return { count: value };
+        }
+
+        if (durationUnit === "Years") {
+            return { count: value * 12 };
+        }
+
+        return { error: "For monthly payments, enter the loan duration in Months or Years" };
+    }
+
+    // Weekly payments
+    if (durationUnit === "Weeks") {
+        return { count: value };
+    }
+
+    // Weekly payments over months or years: count the weeks in that calendar period
+    let months = value;
+
+    if (durationUnit === "Years") {
+        months = value * 12;
+    }
+
+    const start = addPeriods(firstDueDate, 0, "Monthly");
+    const end = addPeriods(firstDueDate, months, "Monthly");
+    const days = Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
+
+    return { count: Math.round(days / 7) };
+}
+
+// Checks that the installment amount, total amount and duration match.
+// Amounts are never changed automatically and no interest is assumed.
+function validateDuration(data) {
+
+    const result = getInstallmentsFromDuration(
+        data.durationValue,
+        data.durationUnit,
+        data.frequency,
+        normalizeDateInput(data.firstDueDate)
+    );
+
+    if (result.error) {
+        return result.error;
+    }
+
+    const total = Number(data.totalAmount);
+    const installment = Number(data.installmentAmount);
+    const needed = countInstallments(total, installment);
+    const durationText = data.durationValue + " " + data.durationUnit;
+
+    if (result.count < needed) {
+        return durationText + " gives " + result.count + " installments of " + formatRupees(installment) +
+            " (" + formatRupees(result.count * installment) + "), which is less than the total repayable amount of " +
+            formatRupees(total) + ". This loan needs " + needed + " installments. Please check the duration or installment amount.";
+    }
+
+    if (result.count > needed) {
+        return "The total repayable amount of " + formatRupees(total) + " is fully paid in " + needed +
+            " installments of " + formatRupees(installment) + ", but " + durationText + " gives " +
+            result.count + " installments. Please check the duration, installment amount or total amount.";
+    }
+
+    return null;
+}
+
+function hasDurationValue(value) {
+    return value !== undefined && value !== null && value !== "";
 }
 
 function validateLoanFields(data) {
@@ -212,6 +340,8 @@ router.post("/add", auth, async function (req, res) {
             startDate: req.body.startDate,
             firstDueDate: req.body.firstDueDate,
             openingPaidAmount: req.body.openingPaidAmount || 0,
+            durationValue: req.body.durationValue,
+            durationUnit: req.body.durationUnit,
             description: req.body.description || ""
         };
 
@@ -219,6 +349,16 @@ router.post("/add", auth, async function (req, res) {
 
         if (validationError) {
             return res.status(400).json({ message: validationError });
+        }
+
+        if (!hasDurationValue(data.durationValue) || !data.durationUnit) {
+            return res.status(400).json({ message: "Please enter the loan duration" });
+        }
+
+        const durationError = validateDuration(data);
+
+        if (durationError) {
+            return res.status(400).json({ message: durationError });
         }
 
         const loan = new FormalLoan({
@@ -232,6 +372,8 @@ router.post("/add", auth, async function (req, res) {
             startDate: normalizeDateInput(data.startDate),
             firstDueDate: normalizeDateInput(data.firstDueDate),
             openingPaidAmount: Number(data.openingPaidAmount),
+            durationValue: Number(data.durationValue),
+            durationUnit: data.durationUnit,
             description: data.description,
             payments: []
         });
@@ -265,6 +407,12 @@ router.get("/all", auth, async function (req, res) {
             userId: req.userId
         }).sort({ status: 1, nextDueDate: 1, createdAt: -1 });
 
+        // Older loans were saved before the installment details existed.
+        // Calculate them for display only (nothing is saved here).
+        loans.forEach(function (loan) {
+            recalculateFormalLoan(loan);
+        });
+
         res.status(200).json({
             message: "Loans fetched successfully",
             loans: loans
@@ -296,13 +444,27 @@ router.put("/update/:id", auth, async function (req, res) {
             frequency: req.body.frequency !== undefined ? req.body.frequency : loan.frequency,
             startDate: req.body.startDate !== undefined ? req.body.startDate : getKolkataDateString(loan.startDate),
             firstDueDate: req.body.firstDueDate !== undefined ? req.body.firstDueDate : getKolkataDateString(loan.firstDueDate),
-            openingPaidAmount: req.body.openingPaidAmount !== undefined ? req.body.openingPaidAmount : loan.openingPaidAmount
+            openingPaidAmount: req.body.openingPaidAmount !== undefined ? req.body.openingPaidAmount : loan.openingPaidAmount,
+            durationValue: req.body.durationValue !== undefined ? req.body.durationValue : loan.durationValue,
+            durationUnit: req.body.durationUnit !== undefined ? req.body.durationUnit : loan.durationUnit
         };
 
         const validationError = validateLoanFields(data);
 
         if (validationError) {
             return res.status(400).json({ message: validationError });
+        }
+
+        // Older loans may not have a duration. It is only checked when one is set.
+        const hasDuration = hasDurationValue(data.durationValue);
+
+        if (hasDuration) {
+
+            const durationError = validateDuration(data);
+
+            if (durationError) {
+                return res.status(400).json({ message: durationError });
+            }
         }
 
         let recordedPayments = 0;
@@ -326,6 +488,11 @@ router.put("/update/:id", auth, async function (req, res) {
         loan.startDate = normalizeDateInput(data.startDate);
         loan.firstDueDate = normalizeDateInput(data.firstDueDate);
         loan.openingPaidAmount = Number(data.openingPaidAmount || 0);
+
+        if (hasDuration) {
+            loan.durationValue = Number(data.durationValue);
+            loan.durationUnit = data.durationUnit;
+        }
 
         if (req.body.description !== undefined) {
             loan.description = req.body.description;

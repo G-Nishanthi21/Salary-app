@@ -422,3 +422,11 @@
     color: #F0E1D2;
     border-color: #4B172D;
 }
+
+.transaction-summary-note {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #795D69;
+    overflow-wrap: anywhere;
+}

@@ -319,4 +319,69 @@ router.post("/category/add", auth, async function (req, res) {
 
 });
 
+// DELETE CUSTOM EXPENSE CATEGORY
+// Only removes the category from the user's list. Expenses that already use
+// this category keep their original category name in history and reports.
+
+router.delete("/category/delete/:name", auth, async function (req, res) {
+
+    try {
+
+        const name = String(req.params.name || "").trim();
+        const nameLower = name.toLowerCase();
+
+        if (name === "") {
+
+            return res.status(400).json({
+                message: "Category name is required"
+            });
+
+        }
+
+        let isDefault = false;
+
+        DEFAULT_CATEGORIES.forEach(function (category) {
+            if (category.toLowerCase() === nameLower) {
+                isDefault = true;
+            }
+        });
+
+        if (isDefault) {
+
+            return res.status(400).json({
+                message: "Default categories cannot be deleted"
+            });
+
+        }
+
+        // userId in the filter makes sure users can only delete their own categories
+        const deleted = await ExpenseCategory.findOneAndDelete({
+            userId: req.userId,
+            nameLower: nameLower
+        });
+
+        if (!deleted) {
+
+            return res.status(404).json({
+                message: "Category not found"
+            });
+
+        }
+
+        res.status(200).json({
+            message: "Category \"" + deleted.name + "\" deleted successfully",
+            category: deleted.name
+        });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: "Server error",
+            error: error.message
+        });
+
+    }
+
+});
+
 module.exports = router;

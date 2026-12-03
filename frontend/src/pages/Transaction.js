@@ -225,17 +225,21 @@ function Transaction() {
                 </div>
 
                 <div className="transaction-summary-card">
-                    <p>Total Money In</p>
-                    <h3 className="transaction-income">
-                        {formatMoney(totalIn)}
+                    <p>{selectedMonth === "All" ? "Balance" : "Month Balance"}</p>
+                    <h3 className={totalIncome - totalExpense >= 0 ? "transaction-income" : "transaction-expense"}>
+                        {formatMoney(totalIncome - totalExpense)}
                     </h3>
+                    <small className="transaction-summary-note">Income - Expenses</small>
                 </div>
 
                 <div className="transaction-summary-card">
-                    <p>Total Money Out</p>
-                    <h3 className="transaction-expense">
-                        {formatMoney(totalOut)}
+                    <p>Net Cash Flow</p>
+                    <h3 className={totalIn - totalOut >= 0 ? "transaction-income" : "transaction-expense"}>
+                        {formatMoney(totalIn - totalOut)}
                     </h3>
+                    <small className="transaction-summary-note">
+                        In {formatMoney(totalIn)} • Out {formatMoney(totalOut)}
+                    </small>
                 </div>
 
             </div>

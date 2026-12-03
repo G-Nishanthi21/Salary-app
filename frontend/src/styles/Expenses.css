@@ -601,3 +601,120 @@
         flex: 1;
     }
 }
+
+/* Month income and balance on the summary card */
+
+.expense-month-balance {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(240, 225, 210, 0.2);
+}
+
+.expense-month-balance span {
+    display: block;
+    font-size: 11px;
+    color: #D5BBA7;
+    margin-bottom: 3px;
+}
+
+.expense-month-balance strong {
+    font-size: 15px;
+    color: #F0E1D2;
+    overflow-wrap: anywhere;
+}
+
+/* Manage Categories */
+
+.expense-category-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.expense-category-label label {
+    margin-bottom: 0 !important;
+}
+
+.expense-manage-link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: #783B54;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.expense-manage-panel {
+    width: 100%;
+    margin: -5px 0 17px;
+    padding: 14px;
+    background: #E4CCB8;
+    border: 1px solid #D5BBA7;
+    border-radius: 10px;
+}
+
+.expense-manage-panel h4 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    color: #4B172D;
+}
+
+.expense-manage-help,
+.expense-manage-empty {
+    margin: 0 0 10px;
+    font-size: 11px;
+    color: #795D69;
+    line-height: 1.4;
+}
+
+.expense-manage-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    margin-bottom: 6px;
+    background: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #4B172D;
+}
+
+.expense-manage-item span {
+    overflow-wrap: anywhere;
+}
+
+.expense-manage-delete {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: #B53D3D;
+    cursor: pointer;
+}
+
+.expense-manage-delete:hover {
+    background: #F6D9D9;
+}
+
+.expense-manage-delete:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.expense-manage-panel .expense-success {
+    margin: 8px 0 0;
+}

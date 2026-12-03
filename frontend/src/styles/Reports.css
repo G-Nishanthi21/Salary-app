@@ -518,3 +518,42 @@
         flex-wrap: wrap;
     }
 }
+
+/* Overall balance (carried forward + this month) */
+
+.report-overall-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 16px 18px;
+    margin: -10px 0 25px;
+    background: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-radius: 14px;
+    color: #4B172D;
+}
+
+.report-overall-card p {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.report-overall-card span {
+    font-size: 11px;
+    color: #795D69;
+}
+
+.report-overall-card strong {
+    font-size: 20px;
+    white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+
+    .report-overall-card {
+        flex-wrap: wrap;
+    }
+}

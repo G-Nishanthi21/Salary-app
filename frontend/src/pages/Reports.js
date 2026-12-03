@@ -86,11 +86,12 @@ function Reports() {
     function getSummaryRows(item) {
 
         return [
-            ["Opening Balance", item.openingBalance],
             ["Total Salary", item.totalSalary],
             ["Other Income", item.otherIncome],
             ["Total Income", item.totalIncome],
             ["Total Expenses", item.totalExpenses],
+            ["Month Balance (Income - Expenses, this month only)", item.monthBalance],
+            ["Opening Balance (carried forward from previous months)", item.openingBalance],
             ["Money Lent", item.moneyLent],
             ["Money Received from Lent", item.lentReceived],
             ["Money Borrowed", item.moneyBorrowed],
@@ -98,7 +99,7 @@ function Reports() {
             ["Loan Installment Payments", item.loanPayments],
             ["Group Savings Contributions", item.groupSavingsContributions],
             ["Net Cash Flow", item.netCashFlow],
-            ["Closing Balance", item.closingBalance]
+            ["Closing Balance (overall balance at month end)", item.closingBalance]
         ];
 
     }
@@ -153,7 +154,7 @@ function Reports() {
 
         getSummaryRows(report).forEach(function (row) {
             checkPage(8);
-            doc.text(row[0], 20, y);
+            doc.text(doc.splitTextToSize(row[0], 120), 20, y);
             doc.text(moneyText(row[1]), 190, y, { align: "right" });
             y = y + 7;
         });
@@ -316,13 +317,26 @@ function Reports() {
 
                     <div className="report-balance-card">
 
-                        <p>Closing Balance - {report.monthLabel}</p>
+                        <p>{report.monthLabel} Balance</p>
 
-                        <h1>{formatMoney(report.closingBalance)}</h1>
+                        <h1>{formatMoney(report.monthBalance)}</h1>
 
                         <span>
-                            Opening {formatMoney(report.openingBalance)} + Net Cash Flow {formatMoney(report.netCashFlow)}
+                            Income {formatMoney(report.totalIncome)} - Expenses {formatMoney(report.totalExpenses)} ({report.monthLabel} only)
                         </span>
+
+                    </div>
+
+                    <div className="report-overall-card">
+
+                        <div>
+                            <p>Overall Balance at Month End</p>
+                            <span>
+                                Carried forward {formatMoney(report.openingBalance)} + {report.monthLabel} cash flow {formatMoney(report.netCashFlow)}
+                            </span>
+                        </div>
+
+                        <strong>{formatMoney(report.closingBalance)}</strong>
 
                     </div>
 
@@ -356,12 +370,7 @@ function Reports() {
 
                     <div className="report-income-details">
 
-                        <h3>Monthly Summary</h3>
-
-                        <div className="report-detail-row">
-                            <span>Opening Balance</span>
-                            <strong>{formatMoney(report.openingBalance)}</strong>
-                        </div>
+                        <h3>{report.monthLabel} Income &amp; Expenses</h3>
 
                         <div className="report-detail-row">
                             <span>Total Salary</span>
@@ -376,6 +385,32 @@ function Reports() {
                         <div className="report-detail-row">
                             <span>Total Income</span>
                             <strong>{formatMoney(report.totalIncome)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Total Expenses</span>
+                            <strong className="report-negative">- {formatMoney(report.totalExpenses)}</strong>
+                        </div>
+
+                        <div className="report-detail-row final-balance">
+                            <span>Month Balance (this month only)</span>
+                            <strong>{formatMoney(report.monthBalance)}</strong>
+                        </div>
+
+                    </div>
+
+                    <div className="report-income-details">
+
+                        <h3>Overall Cash Flow</h3>
+
+                        <div className="report-detail-row">
+                            <span>Opening Balance (carried forward)</span>
+                            <strong>{formatMoney(report.openingBalance)}</strong>
+                        </div>
+
+                        <div className="report-detail-row">
+                            <span>Total Income</span>
+                            <strong className="report-positive">+ {formatMoney(report.totalIncome)}</strong>
                         </div>
 
                         <div className="report-detail-row">
@@ -414,7 +449,7 @@ function Reports() {
                         </div>
 
                         <div className="report-detail-row final-balance">
-                            <span>Closing Balance</span>
+                            <span>Closing Balance (overall at month end)</span>
                             <strong>{formatMoney(report.closingBalance)}</strong>
                         </div>
 
@@ -559,9 +594,12 @@ function Reports() {
                                     <p>
                                         Income {formatMoney(item.totalIncome)} • Expenses {formatMoney(item.totalExpenses)}
                                     </p>
+                                    <p>
+                                        Overall at month end {formatMoney(item.closingBalance)}
+                                    </p>
                                 </div>
 
-                                <span>{formatMoney(item.closingBalance)}</span>
+                                <span>{formatMoney(item.monthBalance)}</span>
 
                             </button>
 

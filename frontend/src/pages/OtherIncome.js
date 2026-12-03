@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from "react";
 import "../styles/OtherIncome.css";
-import { apiRequest, getCurrentMonth, formatDate, formatMonth, formatMoney } from "../utils/helpers";
+import { apiRequest, getCurrentMonth, formatDate, formatMonth, formatMoney, toDateString } from "../utils/helpers";
 
 function OtherIncome(props) {
 
@@ -165,7 +165,7 @@ function OtherIncome(props) {
 
         totalIncome = totalIncome + Number(income.amount);
 
-        if (String(income.date).substring(0, 7) === currentMonth) {
+        if (toDateString(income.date).substring(0, 7) === currentMonth) {
             monthIncome = monthIncome + Number(income.amount);
         }
 

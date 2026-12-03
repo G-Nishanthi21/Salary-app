@@ -177,6 +177,12 @@ function Salary() {
 
                 <h2>{formatMoney(currentMonthSalary)}</h2>
 
+                {currentMonthSalary === 0 && (
+                    <span className="salary-not-credited">
+                        Salary for {formatMonth(currentMonth)} has not been credited yet.
+                    </span>
+                )}
+
                 <span>Total salary received (all months): {formatMoney(totalSalary)}</span>
 
             </div>

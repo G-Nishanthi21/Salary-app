@@ -24,6 +24,8 @@ const monthlyReportSchema = new mongoose.Schema({
     otherIncome: { type: Number, default: 0 },
     totalIncome: { type: Number, default: 0 },
     totalExpenses: { type: Number, default: 0 },
+    // Income of this month - expenses of this month (no carried-over money)
+    monthBalance: { type: Number, default: 0 },
     moneyLent: { type: Number, default: 0 },
     lentReceived: { type: Number, default: 0 },
     moneyBorrowed: { type: Number, default: 0 },

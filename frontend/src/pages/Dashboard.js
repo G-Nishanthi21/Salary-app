@@ -15,6 +15,9 @@ const EMPTY_SUMMARY = {
     currentMonthIncome: 0,
     currentMonthExpenses: 0,
     currentMonthRemaining: 0,
+    currentMonthBalance: 0,
+    carriedForwardBalance: 0,
+    salaryCredited: false,
     currentMonthGroupSavings: 0,
     currentMonthLoanPayments: 0,
     openingBalance: 0,
@@ -179,27 +182,64 @@ function Dashboard() {
                 <p className="budget-error dashboard-error">{error}</p>
             )}
 
-            <div className="balance-main-card">
+            <div className="dashboard-balance-row">
 
-                <div className="balance-card-top">
-                    <span>◈ Available Balance</span>
-                    <span className="balance-status">My Wallet</span>
-                </div>
+                <div className="month-balance-card">
 
-                <h1>{loading ? "..." : formatMoney(summary.availableBalance)}</h1>
-
-                <p>Your overall available cash across all months</p>
-
-                <div className="balance-card-bottom">
-
-                    <div>
-                        <span>↗</span>
-                        {monthName} In {formatMoney(cashFlow.moneyIn)}
+                    <div className="balance-card-top">
+                        <span>{isCurrentMonth ? "Current Month Balance" : monthName + " Balance"}</span>
+                        <span className="month-balance-tag">{monthName}</span>
                     </div>
 
-                    <div>
-                        <span>↘</span>
-                        {monthName} Out {formatMoney(cashFlow.moneyOut)}
+                    <h1>{loading ? "..." : formatMoney(summary.currentMonthBalance)}</h1>
+
+                    <p>Income - Expenses of {monthName} only</p>
+
+                    <div className="month-balance-split">
+
+                        <div>
+                            <span>Income</span>
+                            <strong>{formatMoney(summary.currentMonthIncome)}</strong>
+                        </div>
+
+                        <div>
+                            <span>Expenses</span>
+                            <strong>{formatMoney(summary.currentMonthExpenses)}</strong>
+                        </div>
+
+                    </div>
+
+                    {!loading && !summary.salaryCredited && (
+                        <p className="month-balance-note">
+                            Salary for {monthName} has not been credited yet.
+                        </p>
+                    )}
+
+                </div>
+
+                <div className="balance-main-card">
+
+                    <div className="balance-card-top">
+                        <span>◈ Overall Available Balance</span>
+                        <span className="balance-status">My Wallet</span>
+                    </div>
+
+                    <h1>{loading ? "..." : formatMoney(summary.availableBalance)}</h1>
+
+                    <p>Total cash across all months, including money carried forward</p>
+
+                    <div className="balance-card-bottom">
+
+                        <div>
+                            <span>⟲</span>
+                            Previous months {formatMoney(summary.carriedForwardBalance)}
+                        </div>
+
+                        <div>
+                            <span>⇅</span>
+                            {monthName} cash flow {formatMoney(cashFlow.net)}
+                        </div>
+
                     </div>
 
                 </div>
@@ -236,9 +276,9 @@ function Dashboard() {
 
                 <div className="dashboard-card borrowed-card">
                     <div className="dashboard-card-icon">=</div>
-                    <p>Remaining This Month</p>
-                    <h3>{formatMoney(summary.currentMonthRemaining)}</h3>
-                    <span>Income - Expenses</span>
+                    <p>{isCurrentMonth ? "Current Month Balance" : "Month Balance"}</p>
+                    <h3>{formatMoney(summary.currentMonthBalance)}</h3>
+                    <span>Income - Expenses ({monthName} only)</span>
                 </div>
 
             </div>
@@ -293,7 +333,7 @@ function Dashboard() {
                 <div className="cashflow-list">
 
                     <div className="cashflow-row">
-                        <span>Opening Balance</span>
+                        <span>Carried Forward from Previous Months</span>
                         <strong>{formatMoney(summary.openingBalance)}</strong>
                     </div>
 
@@ -343,7 +383,7 @@ function Dashboard() {
                     </div>
 
                     <div className="cashflow-row cashflow-total">
-                        <span>Closing Balance</span>
+                        <span>Overall Balance at Month End</span>
                         <strong>{formatMoney(summary.closingBalance)}</strong>
                     </div>
 

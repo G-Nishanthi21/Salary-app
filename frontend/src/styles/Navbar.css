@@ -809,3 +809,141 @@
 .navbar-notif-read-btn:hover {
     opacity: 0.7;
 }
+
+/* POP-UP LOAN REMINDERS (top-right, below the profile and bell) */
+
+.reminder-toast-stack {
+    position: fixed;
+    top: 80px;
+    right: 25px;
+    width: 340px;
+    max-width: calc(100vw - 24px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 9998;
+}
+
+.reminder-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px;
+    background-color: #F0E1D2;
+    border: 1px solid #D5BBA7;
+    border-left: 5px solid #95602E;
+    border-radius: 12px;
+    box-shadow: 0 8px 25px rgba(75, 23, 45, 0.18);
+    color: #4B172D;
+    animation: reminderToastIn 0.25s ease-out;
+}
+
+.reminder-toast-due {
+    border-left-color: #DC2626;
+}
+
+.reminder-toast-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background-color: #E4CCB8;
+    color: #4B172D;
+}
+
+.reminder-toast-due .reminder-toast-icon {
+    background-color: #F6D9D9;
+    color: #DC2626;
+}
+
+.reminder-toast-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.reminder-toast-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    margin-bottom: 5px;
+    border-radius: 20px;
+    background-color: #F3E3C4;
+    color: #95602E;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.reminder-toast-due .reminder-toast-tag {
+    background-color: #F6D9D9;
+    color: #DC2626;
+}
+
+.reminder-toast-body h4 {
+    margin: 0 0 4px;
+    font-size: 14px;
+    color: #4B172D;
+}
+
+.reminder-toast-body p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #704A5C;
+    overflow-wrap: anywhere;
+}
+
+.reminder-toast-read {
+    margin-top: 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #4B172D;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.reminder-toast-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #795D69;
+    cursor: pointer;
+}
+
+.reminder-toast-close:hover {
+    background-color: #E4CCB8;
+}
+
+@keyframes reminderToastIn {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media screen and (max-width: 600px) {
+
+    .reminder-toast-stack {
+        top: 78px;
+        right: 12px;
+        width: calc(100vw - 24px);
+    }
+}

@@ -369,6 +369,10 @@ function summarizeMonth(entries, month) {
 
     const netCashFlow = totals.moneyIn - totals.moneyOut;
 
+    // This month only: income of the month minus expenses of the month.
+    // It never includes money carried over from previous months.
+    const monthBalance = (totals.salary + totals.otherIncome) - totals.expense;
+
     const transactions = monthEntries.map(function (entry) {
         return {
             date: entry.date,
@@ -389,6 +393,7 @@ function summarizeMonth(entries, month) {
         otherIncome: roundMoney(totals.otherIncome),
         totalIncome: roundMoney(totals.salary + totals.otherIncome),
         totalExpenses: roundMoney(totals.expense),
+        monthBalance: roundMoney(monthBalance),
         moneyLent: roundMoney(totals.lent),
         lentReceived: roundMoney(totals.lentReceived),
         moneyBorrowed: roundMoney(totals.borrowed),

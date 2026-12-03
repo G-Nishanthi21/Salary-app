@@ -697,3 +697,100 @@
         font-size: 12px;
     }
 }
+
+/* Current Month Balance + Overall Available Balance side by side */
+
+.dashboard-balance-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.dashboard-balance-row .balance-main-card {
+    margin-bottom: 0;
+}
+
+.month-balance-card {
+    width: 100%;
+    padding: 25px;
+    border-radius: 18px;
+    background: #F0E1D2;
+    border: 2px solid #4B172D;
+    color: #4B172D;
+}
+
+.month-balance-card .balance-card-top {
+    color: #704A5C;
+}
+
+.month-balance-tag {
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: #E4CCB8;
+    color: #4B172D;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.month-balance-card h1 {
+    font-size: 32px;
+    margin: 14px 0 6px;
+    color: #4B172D;
+    overflow-wrap: anywhere;
+}
+
+.month-balance-card > p {
+    color: #795D69;
+    font-size: 13px;
+    margin: 0;
+}
+
+.month-balance-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.month-balance-split div {
+    padding: 10px;
+    background: #E4CCB8;
+    border-radius: 10px;
+}
+
+.month-balance-split span {
+    display: block;
+    font-size: 11px;
+    color: #795D69;
+    margin-bottom: 3px;
+}
+
+.month-balance-split strong {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.month-balance-note {
+    margin: 12px 0 0 !important;
+    font-size: 12px !important;
+    color: #95602E !important;
+}
+
+@media (max-width: 900px) {
+
+    .dashboard-balance-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+
+    .month-balance-card {
+        padding: 18px;
+    }
+
+    .month-balance-card h1 {
+        font-size: 26px;
+    }
+}

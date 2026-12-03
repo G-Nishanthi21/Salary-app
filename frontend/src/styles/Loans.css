@@ -841,3 +841,36 @@
         padding: 8px;
     }
 }
+
+/* Loan duration */
+
+.loan-duration-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+}
+
+.loan-duration-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.loan-duration-row select {
+    width: 110px !important;
+    flex-shrink: 0;
+}
+
+.loan-schedule-preview {
+    padding: 10px 12px;
+    margin: 0 0 14px;
+    background: #E4CCB8;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #4B172D;
+    line-height: 1.5;
+}
+
+.loan-schedule-warning {
+    background: #F6D9D9;
+    color: #B53D3D;
+}

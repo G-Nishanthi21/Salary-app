@@ -29,8 +29,138 @@ const EMPTY_FORM = {
     startDate: "",
     firstDueDate: "",
     openingPaidAmount: "",
+    durationValue: "",
+    durationUnit: "Months",
     description: ""
 };
+
+// Adds weeks or months to a "YYYY-MM-DD" date (month-end safe), returns "YYYY-MM-DD"
+function addPeriods(dateString, count, frequency) {
+
+    const parts = dateString.split("-").map(Number);
+    let result;
+
+    if (frequency === "Weekly") {
+
+        result = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + count * 7));
+
+    } else {
+
+        const totalMonths = parts[1] - 1 + count;
+        const year = parts[0] + Math.floor(totalMonths / 12);
+        const month = ((totalMonths % 12) + 12) % 12;
+        const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+        result = new Date(Date.UTC(year, month, Math.min(parts[2], lastDay)));
+    }
+
+    return result.toISOString().substring(0, 10);
+}
+
+// Installments needed to repay an amount (a smaller last installment counts as one)
+function countInstallments(amount, installment) {
+
+    const value = Math.round((Number(amount) / Number(installment)) * 100) / 100;
+
+    return Math.ceil(value - 0.000001);
+}
+
+// Scheduled installments inside the loan duration (same rules as the server)
+function getInstallmentsFromDuration(durationValue, durationUnit, frequency, firstDueDate) {
+
+    const value = Number(durationValue);
+
+    if (!Number.isInteger(value) || value <= 0) {
+        return { error: "Enter a valid loan duration (whole number greater than zero)" };
+    }
+
+    if (frequency === "Monthly") {
+
+        if (durationUnit === "Months") {
+            return { count: value };
+        }
+
+        if (durationUnit === "Years") {
+            return { count: value * 12 };
+        }
+
+        return { error: "For monthly payments, enter the loan duration in Months or Years" };
+    }
+
+    if (durationUnit === "Weeks") {
+        return { count: value };
+    }
+
+    if (!isValidDate(firstDueDate)) {
+        return { error: "Select the first payment due date to calculate weekly installments" };
+    }
+
+    const months = durationUnit === "Years" ? value * 12 : value;
+    const start = new Date(firstDueDate + "T00:00:00Z");
+    const end = new Date(addPeriods(firstDueDate, months, "Monthly") + "T00:00:00Z");
+    const days = Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
+
+    return { count: Math.round(days / 7) };
+}
+
+// Checks the form and returns { error } or { count, completionDate }
+function checkSchedule(form) {
+
+    const total = Number(form.totalAmount);
+    const installment = Number(form.installmentAmount);
+
+    if (form.durationValue === "") {
+        return { error: "Please enter the loan duration" };
+    }
+
+    if (!(total > 0) || !(installment > 0)) {
+        return { error: "Enter the total loan amount and installment amount" };
+    }
+
+    const result = getInstallmentsFromDuration(form.durationValue, form.durationUnit, form.frequency, form.firstDueDate);
+
+    if (result.error) {
+        return result;
+    }
+
+    const needed = countInstallments(total, installment);
+    const durationText = form.durationValue + " " + form.durationUnit;
+
+    if (result.count < needed) {
+        return {
+            error: durationText + " gives " + result.count + " installments of " + formatMoney(installment) +
+                " (" + formatMoney(result.count * installment) + "), which is less than the total repayable amount of " +
+                formatMoney(total) + ". This loan needs " + needed + " installments."
+        };
+    }
+
+    if (result.count > needed) {
+        return {
+            error: formatMoney(total) + " is fully paid in " + needed + " installments of " + formatMoney(installment) +
+                ", but " + durationText + " gives " + result.count + " installments. Please check the duration or amounts."
+        };
+    }
+
+    let completionDate = "";
+
+    if (isValidDate(form.firstDueDate)) {
+        completionDate = addPeriods(form.firstDueDate, result.count - 1, form.frequency);
+    }
+
+    return { count: result.count, completionDate: completionDate };
+}
+
+// "18 Months", "1 Week"
+function periodText(count, frequency) {
+
+    const unit = frequency === "Weekly" ? "Week" : "Month";
+
+    if (count === 1) {
+        return "1 " + unit;
+    }
+
+    return count + " " + unit + "s";
+}
 
 // Days between today and a date ("YYYY-MM-DD")
 function daysUntil(dateString, todayString) {
@@ -194,6 +324,13 @@ function LoanManagementSection() {
             return;
         }
 
+        const schedule = checkSchedule(form);
+
+        if (schedule.error) {
+            setFormError(schedule.error);
+            return;
+        }
+
         try {
 
             setLoading(true);
@@ -208,6 +345,8 @@ function LoanManagementSection() {
                 startDate: form.startDate,
                 firstDueDate: form.firstDueDate,
                 openingPaidAmount: openingPaid,
+                durationValue: Number(form.durationValue),
+                durationUnit: form.durationUnit,
                 description: form.description
             });
 
@@ -608,6 +747,29 @@ function LoanManagementSection() {
                         </div>
 
                         <div className="loan-input-group">
+                            <label>Loan Duration</label>
+                            <div className="loan-duration-row">
+                                <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    placeholder="Example: 24"
+                                    value={form.durationValue}
+                                    onChange={(e) => updateForm("durationValue", e.target.value)}
+                                />
+                                <select
+                                    value={form.durationUnit}
+                                    aria-label="Duration unit"
+                                    onChange={(e) => updateForm("durationUnit", e.target.value)}
+                                >
+                                    <option value="Weeks">Weeks</option>
+                                    <option value="Months">Months</option>
+                                    <option value="Years">Years</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="loan-input-group">
                             <label>Loan Start Date</label>
                             <input
                                 type="date"
@@ -653,6 +815,25 @@ function LoanManagementSection() {
 
                     </div>
 
+                    {form.durationValue !== "" && form.totalAmount !== "" && form.installmentAmount !== "" && (function () {
+
+                        const schedule = checkSchedule(form);
+
+                        if (schedule.error) {
+                            return <p className="loan-schedule-preview loan-schedule-warning">{schedule.error}</p>;
+                        }
+
+                        return (
+                            <p className="loan-schedule-preview">
+                                Total installments: <strong>{schedule.count}</strong>
+                                {schedule.completionDate !== "" && (
+                                    <> • Expected completion: <strong>{formatDate(schedule.completionDate)}</strong></>
+                                )}
+                            </p>
+                        );
+
+                    })()}
+
                     {formError !== "" && <p className="loan-error">{formError}</p>}
 
                     {formSuccess !== "" && <p className="loan-success">{formSuccess}</p>}
@@ -690,6 +871,27 @@ function LoanManagementSection() {
                         return new Date(b.paymentDate) - new Date(a.paymentDate);
                     });
                     const showHistory = openHistory[loanId] === true;
+
+                    // Installment details (older loans without a duration are calculated from the amounts)
+                    let totalInstallments = Number(loan.totalInstallments || 0);
+
+                    if (totalInstallments <= 0 && Number(loan.installmentAmount) > 0) {
+                        totalInstallments = countInstallments(total, loan.installmentAmount);
+                    }
+
+                    let remainingInstallments = Number(loan.remainingInstallments || 0);
+
+                    if (loan.remainingInstallments === undefined && Number(loan.installmentAmount) > 0) {
+                        remainingInstallments = isCompleted ? 0 : countInstallments(loan.remainingBalance, loan.installmentAmount);
+                    }
+
+                    const paidInstallments = totalInstallments - remainingInstallments;
+
+                    let durationText = "Not specified";
+
+                    if (loan.durationValue) {
+                        durationText = loan.durationValue + " " + loan.durationUnit;
+                    }
 
                     return (
 
@@ -732,6 +934,31 @@ function LoanManagementSection() {
                                 </div>
 
                                 <div>
+                                    <span>Loan Duration</span>
+                                    <strong>{durationText}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Remaining Duration</span>
+                                    <strong>{isCompleted ? "-" : periodText(remainingInstallments, loan.frequency)}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Total Installments</span>
+                                    <strong>{totalInstallments}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Paid Installments</span>
+                                    <strong>{paidInstallments}</strong>
+                                </div>
+
+                                <div>
+                                    <span>Remaining Installments</span>
+                                    <strong>{remainingInstallments}</strong>
+                                </div>
+
+                                <div>
                                     <span>Loan Start Date</span>
                                     <strong>{formatDate(loan.startDate)}</strong>
                                 </div>
@@ -746,6 +973,15 @@ function LoanManagementSection() {
                                     <strong>{isCompleted ? "-" : formatDate(loan.nextDueDate)}</strong>
                                 </div>
 
+                                <div>
+                                    <span>{isCompleted ? "Completed On" : "Expected Completion"}</span>
+                                    <strong>
+                                        {isCompleted
+                                            ? (loan.completedDate ? formatDate(loan.completedDate) : "-")
+                                            : (loan.expectedCompletionDate ? formatDate(loan.expectedCompletionDate) : "-")}
+                                    </strong>
+                                </div>
+
                                 {!isCompleted && (
                                     <div>
                                         <span>Due This Installment</span>
@@ -756,7 +992,7 @@ function LoanManagementSection() {
                             </div>
 
                             <div className="loan-progress-info">
-                                <span>Payment Progress</span>
+                                <span>Payment Progress ({paidInstallments} of {totalInstallments} installments)</span>
                                 <strong>{Math.round(progress)}%</strong>
                             </div>
 

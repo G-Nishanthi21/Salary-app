@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Trash2 } from "lucide-react";
 import "../styles/Expenses.css";
 import {
     apiRequest,
@@ -7,7 +8,8 @@ import {
     isValidDate,
     formatDate,
     formatMonth,
-    formatMoney
+    formatMoney,
+    toDateString
 } from "../utils/helpers";
 
 const ADD_NEW_CATEGORY = "__add_new_category__";
@@ -29,6 +31,17 @@ function Expenses(props) {
     const [categoryError, setCategoryError] = useState("");
     const [savingCategory, setSavingCategory] = useState(false);
 
+    // Custom categories created by the user (these can be deleted)
+    const [customCategories, setCustomCategories] = useState([]);
+    const [showManage, setShowManage] = useState(false);
+    const [manageMessage, setManageMessage] = useState("");
+    const [deletingCategory, setDeletingCategory] = useState("");
+
+    // Income and balance of the selected month (from the server)
+    const [monthIncome, setMonthIncome] = useState(0);
+    const [monthBalance, setMonthBalance] = useState(0);
+    const [summaryRefresh, setSummaryRefresh] = useState(0);
+
     const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -41,6 +54,41 @@ function Expenses(props) {
         loadCategories();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // Loads the selected month's income and balance (income - expenses of that month only)
+    useEffect(function () {
+
+        let active = true;
+
+        async function loadMonthSummary() {
+
+            try {
+
+                const data = await apiRequest("/api/dashboard/summary?month=" + selectedMonth, "GET");
+
+                if (active) {
+                    setMonthIncome(Number(data.currentMonthIncome || 0));
+                    setMonthBalance(Number(data.currentMonthBalance || 0));
+                }
+
+            } catch (err) {
+
+                if (active) {
+                    setMonthIncome(0);
+                    setMonthBalance(0);
+                }
+
+            }
+
+        }
+
+        loadMonthSummary();
+
+        return function () {
+            active = false;
+        };
+
+    }, [selectedMonth, summaryRefresh]);
 
     async function loadExpenses() {
 
@@ -74,6 +122,8 @@ function Expenses(props) {
             if (data.categories && data.categories.length > 0) {
                 setCategories(data.categories);
             }
+
+            setCustomCategories(data.customCategories || []);
 
         } catch (err) {
 
@@ -146,6 +196,10 @@ function Expenses(props) {
                 return [...previous, data.category];
             });
 
+            setCustomCategories(function (previous) {
+                return [...previous, data.category];
+            });
+
             // Automatically select the new category
             setCategory(data.category);
             setShowNewCategory(false);
@@ -160,6 +214,75 @@ function Expenses(props) {
         } finally {
 
             setSavingCategory(false);
+
+        }
+
+    }
+
+    // DELETE A CUSTOM CATEGORY
+    // Old expenses keep their category name - only the dropdown option is removed.
+
+    async function deleteCategory(name) {
+
+        if (deletingCategory !== "") {
+            return;
+        }
+
+        const confirmed = window.confirm(
+            "Delete the category \"" + name + "\"?\n\n" +
+            "Your existing " + name + " expenses will not be deleted and will keep this category name."
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+
+            setDeletingCategory(name);
+
+            await apiRequest("/api/expense/category/delete/" + encodeURIComponent(name), "DELETE");
+
+            setCategories(function (previous) {
+
+                const updated = [];
+
+                previous.forEach(function (item) {
+                    if (item !== name) {
+                        updated.push(item);
+                    }
+                });
+
+                return updated;
+            });
+
+            setCustomCategories(function (previous) {
+
+                const updated = [];
+
+                previous.forEach(function (item) {
+                    if (item !== name) {
+                        updated.push(item);
+                    }
+                });
+
+                return updated;
+            });
+
+            // If the deleted category was selected, go back to a default category
+            if (category === name) {
+                setCategory("Food");
+            }
+
+            setManageMessage("Category \"" + name + "\" deleted");
+
+        } catch (err) {
+
+            setManageMessage(err.message || "Unable to delete category");
+
+        } finally {
+
+            setDeletingCategory("");
 
         }
 
@@ -222,6 +345,9 @@ function Expenses(props) {
 
             // Show the month of the newly added expense
             setSelectedMonth(expenseDate.substring(0, 7));
+            setSummaryRefresh(function (value) {
+                return value + 1;
+            });
 
             setAmount("");
             setDescription("");
@@ -268,6 +394,9 @@ function Expenses(props) {
 
             setMessage("");
             setSuccess("Expense deleted");
+            setSummaryRefresh(function (value) {
+                return value + 1;
+            });
 
         } catch (err) {
 
@@ -284,7 +413,7 @@ function Expenses(props) {
 
     expenses.forEach(function (expense) {
 
-        if (expense.date && String(expense.date).substring(0, 7) === selectedMonth) {
+        if (expense.date && toDateString(expense.date).substring(0, 7) === selectedMonth) {
             monthExpenses.push(expense);
             monthTotal = monthTotal + Number(expense.amount);
         }
@@ -328,7 +457,21 @@ function Expenses(props) {
 
                 <h2>{formatMoney(monthTotal)}</h2>
 
-                <span>{monthExpenses.length} expense(s) this month</span>
+                <span>{monthExpenses.length} expense(s) in {formatMonth(selectedMonth)}</span>
+
+                <div className="expense-month-balance">
+
+                    <div>
+                        <span>Income</span>
+                        <strong>{formatMoney(monthIncome)}</strong>
+                    </div>
+
+                    <div>
+                        <span>Month Balance</span>
+                        <strong>{formatMoney(monthBalance)}</strong>
+                    </div>
+
+                </div>
 
             </div>
 
@@ -359,7 +502,22 @@ function Expenses(props) {
 
                     <div className="expense-input-group">
 
-                        <label>Category</label>
+                        <div className="expense-category-label">
+
+                            <label>Category</label>
+
+                            <button
+                                type="button"
+                                className="expense-manage-link"
+                                onClick={function () {
+                                    setShowManage(!showManage);
+                                    setManageMessage("");
+                                }}
+                            >
+                                {showManage ? "Close" : "Manage Categories"}
+                            </button>
+
+                        </div>
 
                         <select
                             value={showNewCategory ? ADD_NEW_CATEGORY : category}
@@ -377,6 +535,62 @@ function Expenses(props) {
                         </select>
 
                     </div>
+
+                    {showManage && (
+
+                        <div className="expense-manage-panel">
+
+                            <h4>My Categories</h4>
+
+                            <p className="expense-manage-help">
+                                Default categories (Food, Petrol, Shopping, Travel, Bills, Other) cannot be deleted.
+                                Deleting a category does not delete your past expenses.
+                            </p>
+
+                            {customCategories.length === 0 ? (
+
+                                <p className="expense-manage-empty">
+                                    You have not created any custom categories yet.
+                                </p>
+
+                            ) : (
+
+                                customCategories.map(function (item) {
+
+                                    return (
+
+                                        <div className="expense-manage-item" key={item}>
+
+                                            <span>{item}</span>
+
+                                            <button
+                                                type="button"
+                                                className="expense-manage-delete"
+                                                title={"Delete " + item}
+                                                aria-label={"Delete " + item}
+                                                disabled={deletingCategory !== ""}
+                                                onClick={function () {
+                                                    deleteCategory(item);
+                                                }}
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+
+                                        </div>
+
+                                    );
+
+                                })
+
+                            )}
+
+                            {manageMessage !== "" && (
+                                <p className="expense-success">{manageMessage}</p>
+                            )}
+
+                        </div>
+
+                    )}
 
                     {showNewCategory && (
 

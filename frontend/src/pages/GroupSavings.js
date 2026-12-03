@@ -7,6 +7,7 @@ import {
     isValidDate,
     formatDate,
     formatMoney,
+    toDateString,
     refreshNotifications
 } from "../utils/helpers";
 
@@ -205,7 +206,7 @@ function GroupSavings(props) {
     function startEdit(payment) {
 
         setEditPaymentId(payment._id);
-        setEditDate(String(payment.paymentDate).substring(0, 10));
+        setEditDate(toDateString(payment.paymentDate));
 
     }
 
