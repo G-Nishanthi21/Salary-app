@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import API_URL from "../api";
 import "../styles/Login.css";
@@ -9,6 +9,20 @@ function Login() {
     const [password, setPassword] = useState("");
     const [message, setMessage] = useState("");
     const [messageType, setMessageType] = useState("");
+
+    // Show a message when the user was logged out because the session expired
+    useEffect(function () {
+
+        const expiredInUrl = window.location.search.indexOf("expired=1") !== -1;
+        const expiredFlag = localStorage.getItem("sessionExpired") === "1";
+
+        if (expiredInUrl || expiredFlag) {
+            setMessage("Your session has expired. Please login again.");
+            setMessageType("error");
+            localStorage.removeItem("sessionExpired");
+        }
+
+    }, []);
 
     async function handleLogin(event) {
         event.preventDefault();
@@ -24,6 +38,7 @@ function Login() {
             if (response.status === 200) {
                 localStorage.setItem("userToken", data.token);
                 localStorage.setItem("userDetails", JSON.stringify(data.user));
+                localStorage.removeItem("sessionExpired");
                 setMessage("Login successful! Welcome to Cresendo.");
                 setMessageType("success");
                 // Navigate immediately after storing token

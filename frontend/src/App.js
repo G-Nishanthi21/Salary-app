@@ -16,8 +16,27 @@ import Transaction from "./pages/Transaction";
 import Notifications from "./pages/Notifications";
 
 import MainLayout from "./components/MainLayout";
+import { isTokenExpired, handleSessionExpired } from "./utils/helpers";
 
 const API_URL = "https://salary-app-ehfd.onrender.com";
+
+// Returns the saved login token only if it is still valid.
+// An expired token is removed so the user is sent to the login page.
+function getValidToken() {
+
+    const savedToken = localStorage.getItem("userToken");
+
+    if (savedToken && isTokenExpired(savedToken)) {
+
+        localStorage.removeItem("userToken");
+        localStorage.removeItem("userDetails");
+        localStorage.setItem("sessionExpired", "1");
+
+        return null;
+    }
+
+    return savedToken;
+}
 
 function AppContent() {
 
@@ -30,14 +49,12 @@ function AppContent() {
     const [loanLoading, setLoanLoading] = useState(true);
     const [loanError, setLoanError] = useState("");
 
-    const [token, setToken] = useState(
-        localStorage.getItem("userToken")
-    );
+    const [token, setToken] = useState(getValidToken());
 
     const location = useLocation();
 
     useEffect(() => {
-        setToken(localStorage.getItem("userToken"));
+        setToken(getValidToken());
     }, [location]);
 
     // Fetch loans from MongoDB
@@ -71,6 +88,11 @@ function AppContent() {
                 );
 
                 const data = await response.json();
+
+                if (response.status === 401) {
+                    handleSessionExpired();
+                    return;
+                }
 
                 if (!response.ok) {
                     throw new Error(

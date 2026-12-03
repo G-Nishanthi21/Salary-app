@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Bell, X } from "lucide-react";
 import API_URL from "../api";
-import { getTodayDate } from "../utils/helpers";
+import { getTodayDate, handleSessionExpired } from "../utils/helpers";
 import "../styles/Navbar.css";
 
 function Navbar() {
@@ -49,6 +49,11 @@ function Navbar() {
                     }
                 }
             );
+
+            if (response.status === 401) {
+                handleSessionExpired();
+                return;
+            }
 
             if (response.ok) {
 
@@ -235,6 +240,11 @@ function Navbar() {
                     }
                 }
             );
+
+            if (response.status === 401) {
+                handleSessionExpired();
+                return;
+            }
 
             if (response.ok) {
 
@@ -502,7 +512,7 @@ function Navbar() {
                     <span>Welcome,</span>
 
                     <h4>
-                        {user ? user.fullName : "User"}
+                        {user ? (user.fullName || user.name || String(user.email || "User").split("@")[0]) : "User"}
                     </h4>
 
                 </div>

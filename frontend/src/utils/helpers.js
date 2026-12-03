@@ -8,6 +8,44 @@ const MONTH_NAMES = [
     "July", "August", "September", "October", "November", "December"
 ];
 
+// Returns true when the saved login token is missing, broken or past its expiry time.
+// The token's expiry ("exp") is stored inside the token itself.
+export function isTokenExpired(token) {
+
+    if (!token) {
+        return true;
+    }
+
+    try {
+
+        const payloadPart = token.split(".")[1];
+        const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+        const payload = JSON.parse(window.atob(base64));
+
+        if (!payload.exp) {
+            return false;
+        }
+
+        return Date.now() >= payload.exp * 1000;
+
+    } catch (error) {
+
+        return true;
+
+    }
+}
+
+// Clears the login and sends the user to the login page with a message
+export function handleSessionExpired() {
+
+    localStorage.removeItem("userToken");
+    localStorage.removeItem("userDetails");
+
+    if (window.location.pathname !== "/login") {
+        window.location.href = "/login?expired=1";
+    }
+}
+
 // Sends a request to the backend with the login token.
 // Throws an Error with the server message when the request fails.
 export async function apiRequest(path, method, body) {
@@ -44,6 +82,12 @@ export async function apiRequest(path, method, body) {
         data = await response.json();
     } catch (error) {
         data = {};
+    }
+
+    // 401 = login token expired or invalid -> go back to the login page
+    if (response.status === 401) {
+        handleSessionExpired();
+        throw new Error("Your session has expired. Please login again.");
     }
 
     if (!response.ok) {
